@@ -1,87 +1,385 @@
-# Google AI Edge Gallery ✨
+# Lumen
 
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![GitHub release (latest by date)](https://img.shields.io/github/v/release/google-ai-edge/gallery)](https://github.com/google-ai-edge/gallery/releases)
+**On-device AI, everywhere it matters.**
 
-**Explore, Experience, and Evaluate the Future of On-Device Generative AI with Google AI Edge.**
+Lumen is a cross-platform desktop application for running open-source large language models fully on-device. Private, fast, and powered by [Ollama](https://ollama.com). Built with Kotlin Multiplatform and Compose Multiplatform, Lumen shares its core business logic with the [Google AI Edge Gallery](https://github.com/google-ai-edge/gallery) Android app through a KMP shared module.
 
-AI Edge Gallery is the premier destination for running the world's most powerful open-source Large Language Models (LLMs) on your mobile device. Experience high-performance Generative AI directly on your hardware—fully offline, private, and lightning-fast.
+---
 
-**Now Featuring: Gemma 4**
+## Architecture
 
-The latest version brings official support for the newly released Gemma 4 family. As the centerpiece of this release, Gemma 4 allows you to test the cutting edge of on-device AI. Experience advanced reasoning, logic, and creative capabilities without ever sending your data to a server.
+Lumen is structured as a **Kotlin Multiplatform monorepo** with three Gradle modules:
 
+```
+gallery/Android/src/
+├── app/              Android app (Google AI Edge Gallery, migrated to Koin DI)
+├── shared/           KMP shared module (commonMain / androidMain / desktopMain)
+│   ├── commonMain/   Data models, interfaces, DI definitions
+│   ├── androidMain/  LiteRT inference, HuggingFace downloads, Android DI
+│   └── desktopMain/  Ollama HTTP client, JVM settings, desktop DI
+└── desktop/          Compose Multiplatform desktop app (Lumen)
+    └── src/jvmMain/  UI, theme, navigation, all feature screens
+```
 
-| **Install the app today from Google Play** | **Install the app today from App Store** |
-| :--- | :--- |
-| <a href='https://play.google.com/store/apps/details?id=com.google.ai.edge.gallery'><img alt='Get it on Google Play' height="120" src='https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png'/></a> | <a href="https://apps.apple.com/us/app/google-ai-edge-gallery/id6749645337?itscg=30200&itsct=apps_box_badge&mttnsubad=6749645337" style="display: inline-block;"> <img src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us?releaseDate=1771977600" alt="Download on the App Store" style="width: 246px; height: 90px; vertical-align: middle; object-fit: contain;" /></a> |
+### Shared Layer
 
-For users without Google Play access, install the apk from the [**latest release**](https://github.com/google-ai-edge/gallery/releases/latest/)
+The `:shared` module contains platform-agnostic business logic that both Android and desktop consume:
 
+| Component | Location | Purpose |
+|---|---|---|
+| `InferenceEngine` | `commonMain` | Interface for LLM inference (chat, vision, transcription) |
+| `ModelRepository` | `commonMain` | Interface for model listing, downloading, deletion |
+| `SettingsRepository` | `commonMain` | Interface for app settings persistence |
+| `ConversationMessage` | `commonMain` | Serializable chat message with role, content, image support |
+| `InferenceConfig` | `commonMain` | Model parameters (temperature, top-k, top-p, max tokens) |
+| `AppSettings` | `commonMain` | Theme, Ollama URL, default model preferences |
+| `OllamaInferenceEngine` | `desktopMain` | Ktor HTTP client streaming tokens from Ollama `/api/chat` |
+| `OllamaModelRepository` | `desktopMain` | Ktor HTTP client for `/api/tags`, `/api/pull`, `/api/delete` |
+| `JvmSettingsRepository` | `desktopMain` | JSON file persistence in `~/.config/lumen/` (Linux) or `%APPDATA%\Lumen\` (Windows) |
 
-## App Preview
+### Dependency Injection
 
-<img width="480" alt="01" src="https://github.com/user-attachments/assets/a809ad78-aef4-4169-91ee-de7213cbb3bd" />
-<img width="480" alt="02" src="https://github.com/user-attachments/assets/1effd10d-f45a-4f7b-9435-f50f1bdd36b6" />
-<img width="480" alt="03" src="https://github.com/user-attachments/assets/e5089e41-2c18-4fbe-9011-ebe9e5a02044" />
-<img width="480" alt="04" src="https://github.com/user-attachments/assets/0f39d3ed-7403-4606-a7c6-b2c7e51ba6c1" />
-<img width="480" alt="05" src="https://github.com/user-attachments/assets/8c229e96-b598-4735-9f60-e96907e1d5d5" />
-<img width="480" alt="06" src="https://github.com/user-attachments/assets/ac9fb77b-81de-4197-9ed3-f6fe58290b3e" />
-<img width="480" alt="07" src="https://github.com/user-attachments/assets/bc86ba07-2eaf-49b1-980f-8a87a85c596f" />
-<img width="480" alt="08" src="https://github.com/user-attachments/assets/061564ed-030f-4630-810b-13a7863fce4c" />
+DI uses **Koin** (KMP-compatible, replacing the Android app's original Hilt):
 
-## ✨ Core Features
+- `sharedModule` -- common-layer singletons (currently empty, extensible)
+- `androidModule` -- Android platform bindings (LiteRT, HuggingFace)
+- `desktopModule` -- Desktop platform bindings (Ollama engine, model repo, JVM settings)
 
-* **Agent Skills**: Transform your LLM from a conversationalist into a proactive assistant. Use the Agent Skills tile to augment model capabilities with tools like Wikipedia for fact-grounding, interactive maps, and rich visual summary cards. You can even load modular skills from a URL or browse community contributions on GitHub Discussions.
+### Desktop Platform Implementations
 
-* **AI Chat with Thinking Mode**: Engage in fluid, multi-turn conversations and toggle the new Thinking Mode to peek "under the hood." This feature allows you to see the model’s step-by-step reasoning process, which is perfect for understanding complex problem-solving. Note: Thinking Mode currently works with supported models, starting with the Gemma 4 family.
+| Android | Desktop | Notes |
+|---|---|---|
+| LiteRT (on-device) | Ollama (local HTTP) | GPU-accelerated via Ollama |
+| HuggingFace OAuth + download | `ollama pull` | Streaming progress |
+| Android DataStore | JSON file (`~/.config/lumen/settings.json`) | Platform-appropriate |
+| Camera / Gallery | JFileChooser | Native file picker |
+| Android mic | `javax.sound.sampled` | 16kHz mono PCM |
+| Mobile Actions (device automation) | Desktop Actions (shell, clipboard, files) | Platform-adapted |
 
-* **Ask Image**: Use multimodal power to identify objects, solve visual puzzles, or get detailed descriptions using your device’s camera or photo gallery.
+---
 
-* **Audio Scribe**: Transcribe and translate voice recordings into text in real-time using high-efficiency on-device language models.
+## Features
 
-* **Prompt Lab**: A dedicated workspace to test different prompts and single-turn use cases with granular control over model parameters like temperature and top-k.
+Lumen includes all 8 features from the Android app, adapted for desktop:
 
-* **Mobile Actions**: Unlock offline device controls and automated tasks powered entirely by a finetune of FuntionGemma 270m.
+### AI Chat
+Multi-turn streaming conversations with any Ollama model. Supports a **Thinking Mode** toggle that enables chain-of-thought reasoning (for models that support it). Messages stream token-by-token with auto-scroll. Enter to send, Shift+Enter for newline.
 
-* **Tiny Garden**: A fun, experimental mini-game that uses natural language to plant and harvest a virtual garden using a finetune of FunctionGemma 270m.
+### Prompt Lab
+A split-pane prompt testing workspace with:
+- **4 template modes**: Free Form, Rewrite Tone, Summarize, Code Snippet
+- **Style chips** per template (e.g., Formal/Casual/Friendly for Rewrite Tone)
+- **Parameter sliders**: Temperature (0-2), Top P (0-1), Max Tokens (64-8192)
+- **Live streaming response** in the right panel
 
-* **Model Management & Benchmark**: Gallery is a flexible sandbox for a wide variety of open-source models. Easily download models from the list or load your own custom models. Manage your model library effortlessly and run benchmark tests to understand exactly how each model performs on your specific hardware.
+### Ask Image
+Multimodal image analysis using vision-capable models (e.g., `gemma3`, `llava`):
+- Native JFileChooser for image selection (JPG, PNG, GIF, BMP, WebP)
+- Image preview with filename
+- Streaming analysis response in split view
 
-* **100% On-Device Privacy**: All model inferences happen directly on your device hardware. No internet is required, ensuring total privacy for your prompts, images, and sensitive data.
+### Audio Scribe
+Voice recording and transcription:
+- System microphone capture via `javax.sound.sampled` (16kHz, 16-bit, mono)
+- Real-time recording timer
+- Transcription via Ollama whisper models
 
-## 🏁 Get Started in Minutes!
+### Agent Skills
+Tool-augmented LLM chat with automatic tool dispatch:
+- System prompt instructs the model to output structured tool calls
+- **Wikipedia tool**: searches and returns article summaries
+- Tool calls and results displayed in distinct styled bubbles
+- Automatic follow-up: after tool execution, the model synthesizes a final response
 
-1. **Check OS Requirement**: Android 12 and up, and iOS 17 and up.
-2.  **Download the App:**
-    - Install the app from [Google Play](https://play.google.com/store/apps/details?id=com.google.ai.edge.gallery) or [App Store](https://apps.apple.com/us/app/google-ai-edge-gallery/id6749645337).
-    - For users without Google Play access: install the apk from the [**latest release**](https://github.com/google-ai-edge/gallery/releases/latest/)
-3.  **Install & Explore:** For detailed installation instructions (including for corporate devices) and a full user guide, head over to our [**Project Wiki**](https://github.com/google-ai-edge/gallery/wiki)!
+### Desktop Actions
+Natural language desktop automation via LLM-dispatched actions:
+- **Shell**: Execute arbitrary shell commands via `ProcessBuilder`
+- **File**: Open files in default applications via `java.awt.Desktop`
+- **Clipboard**: Read and write system clipboard via `java.awt.Toolkit`
+- **Window management**: List open windows via `wmctrl`
+- Destructive operation warnings built into the system prompt
 
-## 🛠️ Technology Highlights
+### Tiny Garden
+An experimental idle garden mini-game:
+- 4 plants (Sunflower, Rose, Tulip, Cactus) with 5 growth stages
+- Water plants to trigger growth (advances every 30 seconds after watering)
+- AI commentary generated per-watering via the selected model
+- Visual growth: emoji size scales with stage, progress bars per plant
 
-*   **Google AI Edge:** Core APIs and tools for on-device ML.
-*   **LiteRT:** Lightweight runtime for optimized model execution.
-*   **Hugging Face Integration:** For model discovery and download.
+### Model Manager + Benchmark
+Full Ollama model lifecycle management:
+- **Pull**: Download any model by name with streaming progress bars
+- **Delete**: Remove models with confirmation dialog
+- **Benchmark**: Run inference speed tests (reports tok/s, token count, elapsed time)
+- Model cards showing name, size, and ready status
 
-## ⌨️ Development
+---
 
-Check out the [development notes](DEVELOPMENT.md) for instructions about how to build the app locally.
+## Tech Stack
 
-## 🤝 Feedback
+| Component | Technology | Version |
+|---|---|---|
+| Language | Kotlin | 2.2.0 |
+| UI Framework | Compose Multiplatform | 1.8.0 |
+| Design System | Material Design 3 | (bundled with CMP) |
+| DI | Koin | 3.5.6 |
+| HTTP Client | Ktor (CIO engine) | 2.3.12 |
+| Serialization | kotlinx.serialization | 1.7.3 |
+| Coroutines | kotlinx.coroutines | 1.8.1 |
+| Font | Nunito (Google Fonts) | Regular, SemiBold, Bold, ExtraBold |
+| LLM Backend | Ollama | Any recent version |
+| Build System | Gradle (KMP plugin) | 8.8.2 (AGP) |
+| Min JVM | JVM 17 | Required by CMP |
 
-This is an **experimental Beta release**, and your input is crucial!
+---
 
-*   🐞 **Found a bug?** [Report it here!](https://github.com/google-ai-edge/gallery/issues/new?assignees=&labels=bug&template=bug_report.md&title=%5BBUG%5D)
-*   💡 **Have an idea?** [Suggest a feature!](https://github.com/google-ai-edge/gallery/issues/new?assignees=&labels=enhancement&template=feature_request.md&title=%5BFEATURE%5D)
+## Visual Design
 
-## 📄 License
+Lumen exactly mirrors the Google AI Edge Gallery Android app's visual language:
 
-Licensed under the Apache License, Version 2.0. See the [LICENSE](LICENSE) file for details.
+- **Theme**: Material 3 dark color scheme
+- **Font**: Nunito (Regular through ExtraBold weights)
+- **Primary color**: Google Blue spectrum (`#A8C7FA` light / `#3174F1` dark)
+- **Background**: `#131314` (near-black)
+- **Surface containers**: `#1E1F20`, `#282A2C`, `#333537` (layered depth)
+- **Wordmark**: "Lumen" in blue gradient (`#A8C7FA` to `#669DF6`), Nunito Bold
+- **Task icons**: Gradient-filled rounded squares (Red, Green, Blue, Yellow)
+- **Chat bubbles**: Blue (user, right-aligned) / Dark gray (assistant, left-aligned)
+- **Card radius**: 24dp
+- **Navigation**: Three-level drill-down (Home -> Model List -> Task Screen)
+- **Back navigation**: Top bar arrow or Escape key
 
-## 🔗 Useful Links
+---
 
-*   [**Project Wiki (Detailed Guides)**](https://github.com/google-ai-edge/gallery/wiki)
-*   [Hugging Face LiteRT Community](https://huggingface.co/litert-community)
-*   [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM)
-*   [Google AI Edge Documentation](https://ai.google.dev/edge)
+## Prerequisites
+
+1. **JDK 17+** -- required by Compose Multiplatform
+2. **Ollama** -- install from [ollama.com](https://ollama.com) and ensure it's running:
+   ```bash
+   ollama serve
+   ```
+3. **At least one model pulled**:
+   ```bash
+   ollama pull gemma3:4b
+   ```
+
+### Recommended Models
+
+| Feature | Recommended Models |
+|---|---|
+| AI Chat | `gemma3:4b`, `gemma3:12b`, `llama3.2:3b`, `qwen2.5:7b`, `mistral:7b`, `deepseek-r1:7b` |
+| Ask Image | `gemma3:4b`, `gemma3:12b`, `llava:7b`, `llava:13b` |
+| Audio Scribe | `whisper:base`, `whisper:small` |
+| Agent Skills | `gemma3:4b`, `qwen2.5:7b`, `mistral:7b` |
+| Desktop Actions | `gemma3:4b`, `qwen2.5:7b` |
+| Tiny Garden | `gemma3:4b`, `gemma3:12b` |
+
+---
+
+## Build & Run
+
+```bash
+# Clone
+git clone https://github.com/riley1802/lumen-ai.git
+cd lumen-ai/Android/src
+
+# Run the desktop app
+./gradlew :desktop:run
+
+# Run shared module tests
+./gradlew :shared:allTests
+
+# Build the Android app
+./gradlew :app:assembleDebug
+
+# Package a distributable (creates .deb on Linux, .exe on Windows)
+./gradlew :desktop:packageDistributionForCurrentOS
+```
+
+The desktop app opens at **1280x800** with the Lumen home screen. Ollama must be running on `localhost:11434` (default).
+
+### Build Output Locations
+
+| Target | Output |
+|---|---|
+| Desktop app (run) | Launches directly |
+| Desktop distributable | `desktop/build/compose/binaries/` |
+| Android APK | `app/build/outputs/apk/debug/` |
+| Shared library (AAR) | `shared/build/outputs/aar/` |
+
+---
+
+## Project Structure
+
+```
+Android/src/
+├── app/                                    # Android app module
+│   ├── build.gradle.kts                    # Koin + :shared dependency
+│   └── src/main/java/com/google/ai/edge/gallery/
+│       ├── GalleryApplication.kt           # Koin initialization
+│       ├── di/AppModule.kt                 # Koin module (ViewModels, repos)
+│       └── ...                             # Existing Android screens
+│
+├── shared/                                 # KMP shared module
+│   ├── build.gradle.kts                    # KMP + Android library config
+│   └── src/
+│       ├── commonMain/kotlin/com/lumen/shared/
+│       │   ├── data/
+│       │   │   ├── AppSettings.kt          # Theme, Ollama URL, defaults
+│       │   │   ├── ConversationMessage.kt  # Chat message with image support
+│       │   │   └── InferenceConfig.kt      # Model parameters
+│       │   ├── engine/
+│       │   │   └── InferenceEngine.kt      # Chat, vision, transcription interface
+│       │   ├── repository/
+│       │   │   ├── ModelRepository.kt       # Model listing, pull, delete interface
+│       │   │   └── SettingsRepository.kt    # Settings persistence interface
+│       │   └── di/
+│       │       └── SharedModule.kt          # Common Koin module
+│       │
+│       ├── androidMain/kotlin/com/lumen/shared/di/
+│       │   └── AndroidModule.kt             # Android Koin bindings
+│       │
+│       ├── desktopMain/kotlin/com/lumen/shared/
+│       │   ├── engine/
+│       │   │   └── OllamaInferenceEngine.kt  # Ktor streaming HTTP to Ollama
+│       │   ├── repository/
+│       │   │   └── OllamaModelRepository.kt  # Ollama model management
+│       │   ├── settings/
+│       │   │   └── JvmSettingsRepository.kt   # JSON file persistence
+│       │   └── di/
+│       │       └── DesktopModule.kt           # Desktop Koin bindings
+│       │
+│       ├── commonTest/kotlin/com/lumen/shared/
+│       │   ├── data/ConversationMessageTest.kt
+│       │   └── engine/
+│       │       ├── FakeInferenceEngine.kt
+│       │       └── InferenceEngineContractTest.kt
+│       │
+│       └── desktopTest/kotlin/com/lumen/shared/
+│           ├── engine/OllamaInferenceEngineTest.kt
+│           ├── repository/OllamaModelRepositoryTest.kt
+│           └── settings/JvmSettingsRepositoryTest.kt
+│
+├── desktop/                                # Compose Multiplatform desktop app
+│   ├── build.gradle.kts                    # CMP + Material 3 + Koin + packaging
+│   └── src/jvmMain/
+│       ├── kotlin/com/lumen/desktop/
+│       │   ├── Main.kt                     # Entry point (Koin init, window config)
+│       │   └── ui/
+│       │       ├── theme/
+│       │       │   ├── Color.kt            # LumenColors (exact Android tokens)
+│       │       │   ├── Type.kt             # Nunito typography scale
+│       │       │   └── Theme.kt            # LumenTheme (Material 3 dark)
+│       │       ├── navigation/
+│       │       │   ├── Screen.kt           # Sealed class nav model
+│       │       │   ├── LumenApp.kt         # Back stack + Escape key + Crossfade
+│       │       │   └── TaskDefinitions.kt  # 7 tasks with categories + models
+│       │       ├── common/
+│       │       │   ├── LumenTopBar.kt      # Gradient wordmark, back, menu
+│       │       │   └── TaskIcon.kt         # Gradient emoji icon
+│       │       ├── home/HomeScreen.kt      # Hero, tabs, featured, 4-col grid
+│       │       ├── modellist/ModelListScreen.kt
+│       │       ├── chat/ChatScreen.kt
+│       │       ├── promptlab/PromptLabScreen.kt
+│       │       ├── askimage/AskImageScreen.kt
+│       │       ├── audioscribe/AudioScribeScreen.kt
+│       │       ├── agentskills/AgentSkillsScreen.kt
+│       │       ├── desktopactions/DesktopActionsScreen.kt
+│       │       ├── tinygarden/TinyGardenScreen.kt
+│       │       └── modelmanager/ModelManagerScreen.kt
+│       └── resources/fonts/
+│           ├── Nunito-Regular.ttf
+│           ├── Nunito-SemiBold.ttf
+│           ├── Nunito-Bold.ttf
+│           └── Nunito-ExtraBold.ttf
+│
+├── build.gradle.kts                        # Root build (KMP + CMP plugins)
+├── settings.gradle.kts                     # :app, :shared, :desktop modules
+└── gradle/libs.versions.toml               # Version catalog
+```
+
+---
+
+## Testing
+
+The shared module includes **25 tests** across desktop and Android targets:
+
+```bash
+# Run all shared tests (desktop + Android)
+./gradlew :shared:allTests
+
+# Run only desktop tests
+./gradlew :shared:desktopTest
+
+# Run a specific test class
+./gradlew :shared:desktopTest --tests "*OllamaInferenceEngineTest*"
+```
+
+| Test Suite | Tests | What It Covers |
+|---|---|---|
+| `ConversationMessageTest` | 3 | Message creation, roles, image attachment |
+| `InferenceEngineContractTest` | 3 | Interface contract via `FakeInferenceEngine` |
+| `OllamaInferenceEngineTest` | 2 | Streaming token parsing, reachability check (MockEngine) |
+| `OllamaModelRepositoryTest` | 2 | Model list parsing, readiness check (MockEngine) |
+| `JvmSettingsRepositoryTest` | 3 | Default values, persistence, flow emission |
+
+All Ktor HTTP tests use `MockEngine` -- no running Ollama instance required.
+
+---
+
+## Configuration
+
+Lumen stores settings in a JSON file:
+
+- **Linux**: `~/.config/lumen/settings.json`
+- **Windows**: `%APPDATA%\Lumen\settings.json`
+
+Default settings:
+```json
+{
+    "theme": "SYSTEM",
+    "ollamaBaseUrl": "http://localhost:11434",
+    "defaultModelName": ""
+}
+```
+
+To use a non-default Ollama instance, update `ollamaBaseUrl` in the settings file or through the app (when settings UI is added in a future update).
+
+---
+
+## Keyboard Shortcuts
+
+| Key | Action |
+|---|---|
+| `Escape` | Navigate back |
+| `Enter` | Send message (in chat screens) |
+| `Shift+Enter` | New line (in chat screens) |
+
+---
+
+## Hilt to Koin Migration
+
+The Android app was migrated from Hilt to Koin to enable KMP compatibility. This was a DI-only change with zero business logic modifications:
+
+- **32 files modified** in the Android `:app` module
+- `@HiltViewModel` -> Koin `viewModel { }` registration
+- `hiltViewModel()` -> `koinViewModel()` in Composables
+- `@AndroidEntryPoint` removed from `MainActivity`
+- `@HiltAndroidApp` replaced with `startKoin { }` in `GalleryApplication`
+- The Android app continues to build and function identically
+
+---
+
+## License
+
+This project is based on the [Google AI Edge Gallery](https://github.com/google-ai-edge/gallery), licensed under the Apache License 2.0. The Lumen desktop extension and KMP shared module additions follow the same license.
+
+```
+Copyright 2025 Google LLC
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+```
