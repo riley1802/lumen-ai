@@ -32,3 +32,4 @@ rootProject.name = "Lumen"
 include(":app")
 include(":shared")
 include(":desktop")
+include(":server")
