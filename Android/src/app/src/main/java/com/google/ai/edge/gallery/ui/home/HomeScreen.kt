@@ -514,11 +514,6 @@ private fun AppTitle(enableAnimation: Boolean) {
 
 @Composable
 private fun IntroText(enableAnimation: Boolean) {
-  val litertUrl = "https://huggingface.co/litert-community"
-
-  // Intro text animation:
-  //
-  // fade in + slide up.
   val progress =
     if (!enableAnimation) {
       1f
@@ -530,17 +525,8 @@ private fun IntroText(enableAnimation: Boolean) {
       )
     }
 
-  val introText = buildAnnotatedString {
-    append("${stringResource(R.string.app_intro)} ")
-    append(
-      buildTrackableUrlAnnotatedString(
-        url = litertUrl,
-        linkText = stringResource(R.string.litert_community_label),
-      )
-    )
-  }
   Text(
-    introText,
+    stringResource(R.string.app_intro),
     style = MaterialTheme.typography.bodyMedium,
     modifier =
       Modifier.graphicsLayer {
