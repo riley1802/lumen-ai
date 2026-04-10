@@ -48,8 +48,11 @@ private data class OllamaChatResponse(
 
 class OllamaInferenceEngine(
 	private val baseUrl: String = "http://localhost:11434",
+	private val baseUrlProvider: (() -> String)? = null,
 	httpEngine: HttpClientEngine? = null,
 ) : InferenceEngine {
+
+	private fun resolveBaseUrl(): String = baseUrlProvider?.invoke() ?: baseUrl
 
 	private val client: HttpClient = if (httpEngine != null) {
 		HttpClient(httpEngine).config {
@@ -85,7 +88,7 @@ class OllamaInferenceEngine(
 			),
 		)
 
-		client.preparePost("$baseUrl/api/chat") {
+		client.preparePost("${resolveBaseUrl()}/api/chat") {
 			contentType(ContentType.Application.Json)
 			setBody(request)
 		}.execute { response ->
@@ -107,7 +110,7 @@ class OllamaInferenceEngine(
 	): Flow<String> {
 		val encoded = java.util.Base64.getEncoder().encodeToString(image)
 		return flow {
-			client.preparePost("$baseUrl/api/generate") {
+			client.preparePost("${resolveBaseUrl()}/api/generate") {
 				contentType(ContentType.Application.Json)
 				setBody(
 					"""{"model":"${config.modelName}","prompt":"$prompt","images":["$encoded"],"stream":true}"""
@@ -132,7 +135,7 @@ class OllamaInferenceEngine(
 
 	override fun isReady(): Boolean = runBlocking {
 		try {
-			client.get("$baseUrl/api/tags")
+			client.get("${resolveBaseUrl()}/api/tags")
 			true
 		} catch (_: Exception) {
 			false

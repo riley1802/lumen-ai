@@ -13,32 +13,26 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.lumen.desktop.ui.common.LumenTopBar
 import com.lumen.desktop.ui.theme.LumenColors
 import com.lumen.shared.data.ConversationMessage
 import com.lumen.shared.data.InferenceConfig
 import com.lumen.shared.data.MessageRole
 import com.lumen.shared.engine.InferenceEngine
+import com.lumen.shared.tools.ToolRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
-import java.net.URLEncoder
 import java.util.UUID
 
-private val AGENT_SYSTEM_PROMPT = """
-You are an AI assistant with access to tools. When you need to use a tool, output a JSON block like this:
-${"```"}tool
-{"tool": "wikipedia", "query": "search terms"}
-${"```"}
-
-Available tools:
-- wikipedia: Search Wikipedia. Returns a summary of the top result.
-
-Always explain what you're doing before and after using a tool.
-""".trimIndent()
+private val toolRegistry = ToolRegistry()
+private val AGENT_SYSTEM_PROMPT = toolRegistry.generateSystemPrompt()
+private val TOOL_REGEX = Regex("""\u0060\u0060\u0060tool\s*\n(\{.*?\})\s*\n\u0060\u0060\u0060""", RegexOption.DOT_MATCHES_ALL)
 
 private enum class AgentMsgType { USER, ASSISTANT, TOOL_CALL, TOOL_RESULT }
 
@@ -47,6 +41,14 @@ private data class AgentMessage(
 	val type: AgentMsgType,
 	val content: String,
 	val isLoading: Boolean = false,
+	val toolName: String? = null,
+)
+
+private val TOOL_COLORS = mapOf(
+	"wikipedia" to LumenColors.IconBlueStart,
+	"web_search" to LumenColors.IconGreenStart,
+	"calculator" to LumenColors.IconYellowStart,
+	"read_file" to LumenColors.IconRedStart,
 )
 
 @Composable
@@ -59,6 +61,37 @@ fun AgentSkillsScreen(modelName: String, onBack: () -> Unit) {
 	var inputText by remember { mutableStateOf("") }
 	var isGenerating by remember { mutableStateOf(false) }
 
+	fun buildConversation(msgs: List<AgentMessage>): MutableList<ConversationMessage> {
+		val convMessages = mutableListOf(ConversationMessage.system(AGENT_SYSTEM_PROMPT))
+		msgs.filter { !it.isLoading }.forEach { msg ->
+			val role = when (msg.type) {
+				AgentMsgType.USER -> MessageRole.USER
+				AgentMsgType.ASSISTANT, AgentMsgType.TOOL_CALL -> MessageRole.ASSISTANT
+				AgentMsgType.TOOL_RESULT -> MessageRole.USER
+			}
+			convMessages.add(ConversationMessage(role = role, content = msg.content))
+		}
+		return convMessages
+	}
+
+	suspend fun streamResponse(
+		engine: InferenceEngine,
+		conversation: List<ConversationMessage>,
+		config: InferenceConfig,
+		currentMessages: List<AgentMessage>,
+	): Pair<List<AgentMessage>, String> {
+		val loadingMsg = AgentMessage(type = AgentMsgType.ASSISTANT, content = "", isLoading = true)
+		messages = currentMessages + loadingMsg
+
+		var fullResponse = ""
+		engine.chat(conversation, config).collect { token ->
+			fullResponse += token
+			val last = messages.last()
+			messages = messages.dropLast(1) + last.copy(content = fullResponse, isLoading = false)
+		}
+		return messages to fullResponse
+	}
+
 	fun sendMessage() {
 		val text = inputText.trim()
 		if (text.isBlank() || isGenerating) return
@@ -67,55 +100,48 @@ fun AgentSkillsScreen(modelName: String, onBack: () -> Unit) {
 		isGenerating = true
 
 		coroutineScope.launch {
-			val loadingMsg = AgentMessage(type = AgentMsgType.ASSISTANT, content = "", isLoading = true)
-			messages = messages + loadingMsg
-
 			try {
-				val convMessages = mutableListOf(ConversationMessage.system(AGENT_SYSTEM_PROMPT))
-				messages.filter { !it.isLoading }.forEach { msg ->
-					val role = when (msg.type) {
-						AgentMsgType.USER -> MessageRole.USER
-						AgentMsgType.ASSISTANT, AgentMsgType.TOOL_CALL -> MessageRole.ASSISTANT
-						AgentMsgType.TOOL_RESULT -> MessageRole.USER
-					}
-					convMessages.add(ConversationMessage(role = role, content = msg.content))
-				}
+				var currentMessages = messages
+				val config = InferenceConfig(modelName)
 
-				var fullResponse = ""
-				engine.chat(convMessages, InferenceConfig(modelName)).collect { token ->
-					fullResponse += token
-					val last = messages.last()
-					messages = messages.dropLast(1) + last.copy(content = fullResponse, isLoading = false)
-				}
+				// Initial LLM call
+				val conversation = buildConversation(currentMessages)
+				val (updatedMessages, response) = streamResponse(engine, conversation, config, currentMessages)
+				currentMessages = updatedMessages
 
-				val toolCallMatch = Regex("\u0060\u0060\u0060tool\\s*\\n(\\{.*?\\})\\s*\\n\u0060\u0060\u0060", RegexOption.DOT_MATCHES_ALL)
-					.find(fullResponse)
-				if (toolCallMatch != null) {
+				// Tool call loop — keep going while the LLM requests tools
+				var lastResponse = response
+				while (true) {
+					val toolCallMatch = TOOL_REGEX.find(lastResponse) ?: break
 					val toolJson = toolCallMatch.groupValues[1]
-					messages = messages + AgentMessage(type = AgentMsgType.TOOL_CALL, content = toolJson)
 
-					val result = withContext(Dispatchers.IO) { executeToolCall(toolJson) }
-					messages = messages + AgentMessage(type = AgentMsgType.TOOL_RESULT, content = "Tool result:\n$result")
+					val toolName = Regex("\"tool\"\\s*:\\s*\"([^\"]+)\"").find(toolJson)?.groupValues?.get(1)
+					val tool = toolName?.let { toolRegistry.getTool(it) }
 
-					val followUp = mutableListOf(ConversationMessage.system(AGENT_SYSTEM_PROMPT))
-					messages.filter { !it.isLoading }.forEach { msg ->
-						val role = when (msg.type) {
-							AgentMsgType.USER -> MessageRole.USER
-							AgentMsgType.ASSISTANT, AgentMsgType.TOOL_CALL -> MessageRole.ASSISTANT
-							AgentMsgType.TOOL_RESULT -> MessageRole.USER
-						}
-						followUp.add(ConversationMessage(role = role, content = msg.content))
+					currentMessages = currentMessages + AgentMessage(
+						type = AgentMsgType.TOOL_CALL,
+						content = toolJson,
+						toolName = toolName,
+					)
+
+					val result = if (tool != null) {
+						val params = parseToolParams(toolJson)
+						withContext(Dispatchers.IO) { tool.execute(params) }
+					} else {
+						com.lumen.shared.tools.ToolResult("Unknown tool: $toolName", isError = true)
 					}
 
-					val followUpMsg = AgentMessage(type = AgentMsgType.ASSISTANT, content = "", isLoading = true)
-					messages = messages + followUpMsg
+					currentMessages = currentMessages + AgentMessage(
+						type = AgentMsgType.TOOL_RESULT,
+						content = "Tool result:\n${result.content}",
+						toolName = toolName,
+					)
 
-					var followUpResponse = ""
-					engine.chat(followUp, InferenceConfig(modelName)).collect { token ->
-						followUpResponse += token
-						val last = messages.last()
-						messages = messages.dropLast(1) + last.copy(content = followUpResponse, isLoading = false)
-					}
+					// Follow-up LLM call with updated conversation
+					val followUp = buildConversation(currentMessages)
+					val (nextMessages, nextResponse) = streamResponse(engine, followUp, config, currentMessages)
+					currentMessages = nextMessages
+					lastResponse = nextResponse
 				}
 			} catch (e: Exception) {
 				val last = messages.last()
@@ -186,9 +212,10 @@ private fun AgentMessageBubble(msg: AgentMessage) {
 		AgentMsgType.TOOL_CALL -> LumenColors.SurfaceContainerHigh
 		AgentMsgType.TOOL_RESULT -> LumenColors.SurfaceContainerHigh
 	}
+	val accentColor = msg.toolName?.let { TOOL_COLORS[it] } ?: LumenColors.Primary
 	val textColor = when (msg.type) {
 		AgentMsgType.USER -> LumenColors.UserBubbleText
-		AgentMsgType.TOOL_CALL, AgentMsgType.TOOL_RESULT -> LumenColors.Primary
+		AgentMsgType.TOOL_CALL, AgentMsgType.TOOL_RESULT -> accentColor
 		else -> LumenColors.AssistantBubbleText
 	}
 
@@ -209,24 +236,42 @@ private fun AgentMessageBubble(msg: AgentMessage) {
 			if (msg.isLoading) {
 				CircularProgressIndicator(Modifier.size(16.dp), LumenColors.Primary, strokeWidth = 2.dp)
 			} else {
-				SelectionContainer {
-					Text(msg.content, color = textColor, style = MaterialTheme.typography.bodyMedium)
+				Column {
+					if (isTool && msg.toolName != null) {
+						val tool = toolRegistry.getTool(msg.toolName)
+						if (tool != null) {
+							Row(
+								verticalAlignment = Alignment.CenterVertically,
+								horizontalArrangement = Arrangement.spacedBy(6.dp),
+							) {
+								Text(tool.iconEmoji, fontSize = 14.sp)
+								Text(
+									tool.name,
+									style = MaterialTheme.typography.labelMedium,
+									color = accentColor,
+								)
+								if (msg.type == AgentMsgType.TOOL_RESULT) {
+									Text(
+										"\u2014 result",
+										style = MaterialTheme.typography.labelSmall,
+										color = LumenColors.Outline,
+									)
+								}
+							}
+							Spacer(Modifier.height(4.dp))
+						}
+					}
+					SelectionContainer {
+						Text(msg.content, color = textColor, style = MaterialTheme.typography.bodyMedium)
+					}
 				}
 			}
 		}
 	}
 }
 
-private fun executeToolCall(json: String): String {
-	return try {
-		val query = Regex("\"query\"\\s*:\\s*\"([^\"]+)\"").find(json)?.groupValues?.get(1)
-			?: return "Error: no query found in tool call"
-		val encoded = URLEncoder.encode(query, "UTF-8")
-		val url = java.net.URL("https://en.wikipedia.org/api/rest_v1/page/summary/$encoded")
-		val response = url.readText()
-		val extract = Regex("\"extract\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").find(response)?.groupValues?.get(1)
-		extract?.replace("\\n", "\n")?.replace("\\\"", "\"") ?: "No summary found for: $query"
-	} catch (e: Exception) {
-		"Tool error: ${e.message}"
-	}
+private fun parseToolParams(json: String): Map<String, String> {
+	return Regex("\"(\\w+)\"\\s*:\\s*\"([^\"]+)\"").findAll(json)
+		.associate { it.groupValues[1] to it.groupValues[2] }
+		.filterKeys { it != "tool" }
 }
