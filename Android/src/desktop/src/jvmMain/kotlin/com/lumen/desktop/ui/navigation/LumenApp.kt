@@ -18,6 +18,7 @@ import com.lumen.desktop.ui.home.HomeScreen
 import com.lumen.desktop.ui.modellist.ModelListScreen
 import com.lumen.desktop.ui.modelmanager.ModelManagerScreen
 import com.lumen.desktop.ui.promptlab.PromptLabScreen
+import com.lumen.desktop.ui.settings.SettingsScreen
 import com.lumen.desktop.ui.tinygarden.TinyGardenScreen
 
 @Composable
@@ -56,6 +57,7 @@ fun LumenApp() {
 				is Screen.Home -> HomeScreen(
 					onTaskClick = { taskId -> navigateTo(Screen.ModelList(taskId)) },
 					onModelManagerClick = { navigateTo(Screen.ModelManager) },
+					onSettingsClick = { navigateTo(Screen.Settings) },
 				)
 				is Screen.ModelList -> ModelListScreen(
 					taskId = screen.taskId,
@@ -68,6 +70,7 @@ fun LumenApp() {
 					onBack = ::goBack,
 				)
 				is Screen.ModelManager -> ModelManagerScreen(onBack = ::goBack)
+				is Screen.Settings -> SettingsScreen(onBack = ::goBack)
 			}
 		}
 	}

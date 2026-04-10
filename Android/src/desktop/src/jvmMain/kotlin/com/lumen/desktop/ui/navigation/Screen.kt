@@ -5,4 +5,5 @@ sealed class Screen {
 	data class ModelList(val taskId: String) : Screen()
 	data class Task(val taskId: String, val modelName: String) : Screen()
 	data object ModelManager : Screen()
+	data object Settings : Screen()
 }

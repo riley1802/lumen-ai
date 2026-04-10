@@ -34,8 +34,11 @@ private data class OllamaPullResponse(
 
 class OllamaModelRepository(
 	private val baseUrl: String = "http://localhost:11434",
+	private val baseUrlProvider: (() -> String)? = null,
 	httpEngine: HttpClientEngine? = null,
 ) : ModelRepository {
+
+	private fun resolveBaseUrl(): String = baseUrlProvider?.invoke() ?: baseUrl
 
 	private val client: HttpClient = if (httpEngine != null) {
 		HttpClient(httpEngine).config {
@@ -48,7 +51,7 @@ class OllamaModelRepository(
 	}
 
 	override suspend fun listModels(): List<ModelInfo> {
-		val response = client.get("$baseUrl/api/tags")
+		val response = client.get("${resolveBaseUrl()}/api/tags")
 		val parsed = json.decodeFromString<OllamaTagsResponse>(response.bodyAsText())
 		return parsed.models.map { entry ->
 			ModelInfo(
@@ -60,7 +63,7 @@ class OllamaModelRepository(
 	}
 
 	override fun pullModel(name: String): Flow<PullProgress> = flow {
-		client.preparePost("$baseUrl/api/pull") {
+		client.preparePost("${resolveBaseUrl()}/api/pull") {
 			contentType(ContentType.Application.Json)
 			setBody("""{"name":"$name","stream":true}""")
 		}.execute { response ->
@@ -84,7 +87,7 @@ class OllamaModelRepository(
 	}
 
 	override suspend fun deleteModel(name: String) {
-		client.delete("$baseUrl/api/delete") {
+		client.delete("${resolveBaseUrl()}/api/delete") {
 			contentType(ContentType.Application.Json)
 			setBody("""{"name":"$name"}""")
 		}

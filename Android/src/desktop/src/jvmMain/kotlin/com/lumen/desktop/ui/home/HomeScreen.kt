@@ -7,6 +7,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -29,6 +33,7 @@ import com.lumen.desktop.ui.theme.LumenColors
 fun HomeScreen(
 	onTaskClick: (String) -> Unit,
 	onModelManagerClick: () -> Unit,
+	onSettingsClick: () -> Unit = {},
 ) {
 	var selectedCategory by remember { mutableStateOf(TaskCategory.LLM) }
 	val filteredTasks = remember(selectedCategory) { ALL_TASKS.filter { it.category == selectedCategory } }
@@ -36,7 +41,11 @@ fun HomeScreen(
 	val gridTasks = remember(filteredTasks) { filteredTasks.filter { !it.isFeatured } }
 
 	Column(Modifier.fillMaxSize().background(LumenColors.Background)) {
-		LumenTopBar(title = "Lumen", showMenu = true, onMenuClick = onModelManagerClick)
+		LumenTopBar(title = "Lumen", showMenu = true, onMenuClick = onModelManagerClick) {
+			IconButton(onClick = onSettingsClick) {
+				Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = LumenColors.OnBackground)
+			}
+		}
 
 		Column(
 			Modifier
