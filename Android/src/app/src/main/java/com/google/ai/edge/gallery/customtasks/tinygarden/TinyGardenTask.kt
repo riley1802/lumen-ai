@@ -29,7 +29,6 @@ import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.ui.llmchat.LlmChatModelHelper
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.tool
-import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -67,7 +66,7 @@ Tips:
 """
 
 /** A custom task that demonstrates how to use FunctionGemma to play a simple gardening game. */
-class TinyGardenTask @Inject constructor() : CustomTask {
+class TinyGardenTask : CustomTask {
   private val _updateChannel = Channel<TinyGardenCommand>(Channel.BUFFERED)
   private val commandFlow = _updateChannel.receiveAsFlow()
   private val tools =

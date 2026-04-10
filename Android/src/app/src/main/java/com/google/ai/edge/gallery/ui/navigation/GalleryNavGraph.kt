@@ -60,7 +60,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -196,7 +196,7 @@ fun GalleryNavHost(
         val homeScreenContent: @Composable () -> Unit = {
           HomeScreen(
             modelManagerViewModel = modelManagerViewModel,
-            tosViewModel = hiltViewModel(),
+            tosViewModel = koinViewModel(),
             enableAnimation = enableHomeScreenAnimation,
             navigateToTaskScreen = { task ->
               pickedTask = task

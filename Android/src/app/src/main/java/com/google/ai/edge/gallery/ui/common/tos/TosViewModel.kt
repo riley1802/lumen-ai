@@ -18,12 +18,9 @@ package com.google.ai.edge.gallery.ui.common.tos
 
 import androidx.lifecycle.ViewModel
 import com.google.ai.edge.gallery.data.DataStoreRepository
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 
 /** ViewModel responsible for managing terms of services related tasks. */
-@HiltViewModel
-open class TosViewModel @Inject constructor(private val dataStoreRepository: DataStoreRepository) :
+open class TosViewModel(private val dataStoreRepository: DataStoreRepository) :
   ViewModel() {
   fun getIsTosAccepted(): Boolean {
     return dataStoreRepository.isTosAccepted()

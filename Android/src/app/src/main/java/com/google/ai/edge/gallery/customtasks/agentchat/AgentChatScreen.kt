@@ -70,7 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import com.google.ai.edge.gallery.GalleryEvent
 import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.common.AskInfoAgentAction
@@ -115,8 +115,8 @@ fun AgentChatScreen(
   modelManagerViewModel: ModelManagerViewModel,
   navigateUp: () -> Unit,
   agentTools: AgentTools,
-  viewModel: LlmChatViewModel = hiltViewModel(),
-  skillManagerViewModel: SkillManagerViewModel = hiltViewModel(),
+  viewModel: LlmChatViewModel = koinViewModel(),
+  skillManagerViewModel: SkillManagerViewModel = koinViewModel(),
 ) {
   val context = LocalContext.current
   agentTools.context = context

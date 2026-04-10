@@ -30,10 +30,7 @@ import com.google.ai.edge.gallery.proto.ValueSeries
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.ExperimentalApi
 import com.google.ai.edge.litertlm.benchmark
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import javax.inject.Inject
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.random.Random
@@ -72,11 +69,8 @@ data class BenchmarkUiState(
   val completedRunCount: Int = 0,
 )
 
-@HiltViewModel
-class BenchmarkViewModel
-@Inject
-constructor(
-  @ApplicationContext private val appContext: Context,
+class BenchmarkViewModel(
+  private val appContext: Context,
   val dataStoreRepository: DataStoreRepository,
 ) : ViewModel() {
   protected val _uiState = MutableStateFlow(BenchmarkUiState())

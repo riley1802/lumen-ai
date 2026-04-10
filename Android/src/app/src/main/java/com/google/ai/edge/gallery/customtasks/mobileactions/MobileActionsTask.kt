@@ -33,7 +33,6 @@ import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.tool
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 
 private const val TAG = "AGMATask"
@@ -42,7 +41,7 @@ private const val TAG = "AGMATask"
  * A custom task that demonstrates how to use function calling to control various device
  * functionalities.
  */
-class MobileActionsTask @Inject constructor() : CustomTask {
+class MobileActionsTask : CustomTask {
   private var curActions = mutableStateListOf<Action>()
   private val tools = listOf(tool(MobileActionsTools(onFunctionCalled = { curActions.add(it) })))
 

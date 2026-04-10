@@ -16,7 +16,7 @@
 
 package com.google.ai.edge.gallery.ui.llmchat
 
-import androidx.hilt.navigation.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Arrangement
@@ -63,7 +63,7 @@ fun LlmChatScreen(
   onSkillClicked: () -> Unit = {},
   onResetSessionClickedOverride: ((Task, Model) -> Unit)? = null,
   composableBelowMessageList: @Composable (Model) -> Unit = {},
-  viewModel: LlmChatViewModel = hiltViewModel(),
+  viewModel: LlmChatViewModel = koinViewModel(),
   allowEditingSystemPrompt: Boolean = false,
   curSystemPrompt: String = "",
   onSystemPromptChanged: (String) -> Unit = {},
@@ -98,7 +98,7 @@ fun LlmAskImageScreen(
   modelManagerViewModel: ModelManagerViewModel,
   navigateUp: () -> Unit,
   modifier: Modifier = Modifier,
-  viewModel: LlmAskImageViewModel = hiltViewModel(),
+  viewModel: LlmAskImageViewModel = koinViewModel(),
 ) {
   ChatViewWrapper(
     viewModel = viewModel,
@@ -137,7 +137,7 @@ fun LlmAskAudioScreen(
   modelManagerViewModel: ModelManagerViewModel,
   navigateUp: () -> Unit,
   modifier: Modifier = Modifier,
-  viewModel: LlmAskAudioViewModel = hiltViewModel(),
+  viewModel: LlmAskAudioViewModel = koinViewModel(),
 ) {
   ChatViewWrapper(
     viewModel = viewModel,

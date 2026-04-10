@@ -17,9 +17,7 @@
 package com.google.ai.edge.gallery.di
 
 import android.content.Context
-import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
-import androidx.datastore.core.Serializer
 import androidx.datastore.dataStoreFile
 import com.google.ai.edge.gallery.AppLifecycleProvider
 import com.google.ai.edge.gallery.BenchmarkResultsSerializer
@@ -28,6 +26,14 @@ import com.google.ai.edge.gallery.GalleryLifecycleProvider
 import com.google.ai.edge.gallery.SettingsSerializer
 import com.google.ai.edge.gallery.SkillsSerializer
 import com.google.ai.edge.gallery.UserDataSerializer
+import com.google.ai.edge.gallery.customtasks.agentchat.AgentChatTask
+import com.google.ai.edge.gallery.customtasks.common.CustomTask
+import com.google.ai.edge.gallery.customtasks.examplecustomtask.ExampleCustomTaskViewModel
+import com.google.ai.edge.gallery.customtasks.mobileactions.MobileActionsTask
+import com.google.ai.edge.gallery.customtasks.mobileactions.MobileActionsViewModel
+import com.google.ai.edge.gallery.customtasks.agentchat.SkillManagerViewModel
+import com.google.ai.edge.gallery.customtasks.tinygarden.TinyGardenTask
+import com.google.ai.edge.gallery.customtasks.tinygarden.TinyGardenViewModel
 import com.google.ai.edge.gallery.data.DataStoreRepository
 import com.google.ai.edge.gallery.data.DefaultDataStoreRepository
 import com.google.ai.edge.gallery.data.DefaultDownloadRepository
@@ -37,150 +43,107 @@ import com.google.ai.edge.gallery.proto.CutoutCollection
 import com.google.ai.edge.gallery.proto.Settings
 import com.google.ai.edge.gallery.proto.Skills
 import com.google.ai.edge.gallery.proto.UserData
-import dagger.Module
-import dagger.Provides
-import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
-import dagger.hilt.components.SingletonComponent
-import javax.inject.Singleton
+import com.google.ai.edge.gallery.ui.benchmark.BenchmarkViewModel
+import com.google.ai.edge.gallery.ui.common.textandvoiceinput.HoldToDictateViewModel
+import com.google.ai.edge.gallery.ui.common.tos.TosViewModel
+import com.google.ai.edge.gallery.ui.llmchat.LlmAskAudioTask
+import com.google.ai.edge.gallery.ui.llmchat.LlmAskAudioViewModel
+import com.google.ai.edge.gallery.ui.llmchat.LlmAskImageTask
+import com.google.ai.edge.gallery.ui.llmchat.LlmAskImageViewModel
+import com.google.ai.edge.gallery.ui.llmchat.LlmChatTask
+import com.google.ai.edge.gallery.ui.llmchat.LlmChatViewModel
+import com.google.ai.edge.gallery.ui.llmsingleturn.LlmSingleTurnTask
+import com.google.ai.edge.gallery.ui.llmsingleturn.LlmSingleTurnViewModel
+import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
+import org.koin.androidx.viewmodel.dsl.viewModel
+import org.koin.dsl.module
 
-@Module
-@InstallIn(SingletonComponent::class)
-internal object AppModule {
+val appModule = module {
 
-  // Provides the SettingsSerializer
-  @Provides
-  @Singleton
-  fun provideSettingsSerializer(): Serializer<Settings> {
-    return SettingsSerializer
-  }
+	// DataStores
+	single {
+		val context: Context = get()
+		DataStoreFactory.create(
+			serializer = SettingsSerializer,
+			produceFile = { context.dataStoreFile("settings.pb") },
+		)
+	}
 
-  // Provides the CutoutSerializer
-  @Provides
-  @Singleton
-  fun provideCutoutSerializer(): Serializer<CutoutCollection> {
-    return CutoutsSerializer
-  }
+	single {
+		val context: Context = get()
+		DataStoreFactory.create(
+			serializer = CutoutsSerializer,
+			produceFile = { context.dataStoreFile("cutouts.pb") },
+		)
+	}
 
-  // Provides the UserDataSerializer
-  @Provides
-  @Singleton
-  fun provideUserDataSerializer(): Serializer<UserData> {
-    return UserDataSerializer
-  }
+	single {
+		val context: Context = get()
+		DataStoreFactory.create(
+			serializer = UserDataSerializer,
+			produceFile = { context.dataStoreFile("user_data.pb") },
+		)
+	}
 
-  // Provides the BenchmarkResultsSerializer
-  @Provides
-  @Singleton
-  fun provideBenchmarkResultsSerializer(): Serializer<BenchmarkResults> {
-    return BenchmarkResultsSerializer
-  }
+	single {
+		val context: Context = get()
+		DataStoreFactory.create(
+			serializer = BenchmarkResultsSerializer,
+			produceFile = { context.dataStoreFile("benchmark_results.pb") },
+		)
+	}
 
-  // Provides the SkillsSerializer
-  @Provides
-  @Singleton
-  fun provideSkillsSerializer(): Serializer<Skills> {
-    return SkillsSerializer
-  }
+	single {
+		val context: Context = get()
+		DataStoreFactory.create(
+			serializer = SkillsSerializer,
+			produceFile = { context.dataStoreFile("skills.pb") },
+		)
+	}
 
-  // Provides DataStore<Settings>
-  @Provides
-  @Singleton
-  fun provideSettingsDataStore(
-    @ApplicationContext context: Context,
-    settingsSerializer: Serializer<Settings>,
-  ): DataStore<Settings> {
-    return DataStoreFactory.create(
-      serializer = settingsSerializer,
-      produceFile = { context.dataStoreFile("settings.pb") },
-    )
-  }
+	// AppLifecycleProvider
+	single<AppLifecycleProvider> { GalleryLifecycleProvider() }
 
-  // Provides DataStore<CutoutCollection>
-  @Provides
-  @Singleton
-  fun provideCutoutsDataStore(
-    @ApplicationContext context: Context,
-    cutoutsSerializer: Serializer<CutoutCollection>,
-  ): DataStore<CutoutCollection> {
-    return DataStoreFactory.create(
-      serializer = cutoutsSerializer,
-      produceFile = { context.dataStoreFile("cutouts.pb") },
-    )
-  }
+	// DataStoreRepository
+	single<DataStoreRepository> {
+		DefaultDataStoreRepository(
+			get<androidx.datastore.core.DataStore<Settings>>(),
+			get<androidx.datastore.core.DataStore<UserData>>(),
+			get<androidx.datastore.core.DataStore<CutoutCollection>>(),
+			get<androidx.datastore.core.DataStore<BenchmarkResults>>(),
+			get<androidx.datastore.core.DataStore<Skills>>(),
+		)
+	}
 
-  // Provides DataStore<UserData>
-  @Provides
-  @Singleton
-  fun provideUserDataDataStore(
-    @ApplicationContext context: Context,
-    userDataSerializer: Serializer<UserData>,
-  ): DataStore<UserData> {
-    return DataStoreFactory.create(
-      serializer = userDataSerializer,
-      produceFile = { context.dataStoreFile("user_data.pb") },
-    )
-  }
+	// DownloadRepository
+	single<DownloadRepository> {
+		DefaultDownloadRepository(get(), get())
+	}
 
-  // Provides DataStore<BenchmarkResults>
-  @Provides
-  @Singleton
-  fun provideBenchmarkResultsDataStore(
-    @ApplicationContext context: Context,
-    benchmarkResultsSerializer: Serializer<BenchmarkResults>,
-  ): DataStore<BenchmarkResults> {
-    return DataStoreFactory.create(
-      serializer = benchmarkResultsSerializer,
-      produceFile = { context.dataStoreFile("benchmark_results.pb") },
-    )
-  }
+	// CustomTask set (replaces Hilt @IntoSet multibinding)
+	single<Set<CustomTask>> {
+		setOf(
+			LlmChatTask(),
+			LlmAskImageTask(),
+			LlmAskAudioTask(),
+			LlmSingleTurnTask(),
+			TinyGardenTask(),
+			MobileActionsTask(),
+			AgentChatTask(),
+		)
+	}
 
-  // Provides DataStore<Skills>
-  @Provides
-  @Singleton
-  fun provideSkillsDataStore(
-    @ApplicationContext context: Context,
-    skillsSerializer: Serializer<Skills>,
-  ): DataStore<Skills> {
-    return DataStoreFactory.create(
-      serializer = skillsSerializer,
-      produceFile = { context.dataStoreFile("skills.pb") },
-    )
-  }
-
-  // Provides AppLifecycleProvider
-  @Provides
-  @Singleton
-  fun provideAppLifecycleProvider(): AppLifecycleProvider {
-    return GalleryLifecycleProvider()
-  }
-
-  // Provides DataStoreRepository
-  @Provides
-  @Singleton
-  fun provideDataStoreRepository(
-    dataStore: DataStore<Settings>,
-    userDataDataStore: DataStore<UserData>,
-    cutoutsDataStore: DataStore<CutoutCollection>,
-    benchmarkResultsStore: DataStore<BenchmarkResults>,
-    skillsDataStore: DataStore<Skills>,
-  ): DataStoreRepository {
-    return DefaultDataStoreRepository(
-      dataStore,
-      userDataDataStore,
-      cutoutsDataStore,
-      benchmarkResultsStore,
-      skillsDataStore,
-    )
-  }
-
-  // Provides DownloadRepository
-  @Provides
-  @Singleton
-  fun provideDownloadRepository(
-    @ApplicationContext context: Context,
-    lifecycleProvider: AppLifecycleProvider,
-  ): DownloadRepository {
-    return DefaultDownloadRepository(context, lifecycleProvider)
-  }
+	// ViewModels
+	viewModel { ModelManagerViewModel(get(), get(), get(), get(), get()) }
+	viewModel { BenchmarkViewModel(get(), get()) }
+	viewModel { TosViewModel(get()) }
+	viewModel { HoldToDictateViewModel(get()) }
+	viewModel { LlmChatViewModel() }
+	viewModel { LlmAskImageViewModel() }
+	viewModel { LlmAskAudioViewModel() }
+	viewModel { LlmSingleTurnViewModel() }
+	viewModel { ExampleCustomTaskViewModel() }
+	viewModel { TinyGardenViewModel(get(), get()) }
+	viewModel { MobileActionsViewModel(get()) }
+	viewModel { SkillManagerViewModel(get(), get()) }
 }

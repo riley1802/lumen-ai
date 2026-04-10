@@ -16,29 +16,5 @@
 
 package com.google.ai.edge.gallery.customtasks.examplecustomtask
 
-import com.google.ai.edge.gallery.customtasks.common.CustomTask
-import dagger.Module
-import dagger.Provides
-import dagger.hilt.InstallIn
-import dagger.hilt.components.SingletonComponent
-import dagger.multibindings.IntoSet
-
-/**
- * A Hilt module that provides the `ExampleCustomTask` implementation.
- *
- * This module is crucial for integrating your custom task into the application's plugin system. By
- * using `@Provides` and `@IntoSet`, you are telling Hilt to add an instance of `ExampleCustomTask`
- * to a `Set<CustomTask>`, which the main app will use to discover all available custom tasks
- * without needing to know about each one individually.
- */
-@Module
-@InstallIn(SingletonComponent::class) // Or another component that fits your scope
-internal object ExampleCustomTaskModule {
-  /* Remove comment to enable the function to see this example custom task in action in the app.
-  @Provides
-  @IntoSet
-  fun provideExampleCustomTask(): CustomTask {
-    return ExampleCustomTask()
-  }
-  */
-}
+// ExampleCustomTask is not registered in the Koin appModule by default.
+// To enable it, add ExampleCustomTask() to the Set<CustomTask> in di/AppModule.kt.

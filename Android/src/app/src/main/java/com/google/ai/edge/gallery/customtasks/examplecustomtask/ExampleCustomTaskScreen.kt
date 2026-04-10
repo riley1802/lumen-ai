@@ -16,7 +16,7 @@
 
 package com.google.ai.edge.gallery.customtasks.examplecustomtask
 
-import androidx.hilt.navigation.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -102,7 +102,7 @@ val EXAMPLE_CUSTOM_TASK_CONFIGS =
 @Composable
 fun ExampleCustomTaskScreen(
   modelManagerViewModel: ModelManagerViewModel,
-  viewModel: ExampleCustomTaskViewModel = hiltViewModel(),
+  viewModel: ExampleCustomTaskViewModel = koinViewModel(),
 ) {
   val colors = listOf(MaterialTheme.colorScheme.onSurface, Color.Red, Color.Green, Color.Blue)
   val modelManagerUiState by modelManagerViewModel.uiState.collectAsState()

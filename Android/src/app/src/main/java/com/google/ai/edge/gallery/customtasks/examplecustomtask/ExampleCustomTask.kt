@@ -27,7 +27,6 @@ import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import java.io.File
-import javax.inject.Inject
 import kotlin.math.min
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +56,7 @@ import kotlinx.coroutines.launch
  *   model's content. It uses a `ViewModel` to manage UI state, such as text color, and reacts to
  *   changes in model configurations, like font size.
  */
-class ExampleCustomTask @Inject constructor() : CustomTask {
+class ExampleCustomTask : CustomTask {
   override val task: Task =
     Task(
       id = "example_custom_task",
