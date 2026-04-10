@@ -66,11 +66,7 @@ fun AppTosDialog(onTosAccepted: () -> Unit, viewingMode: Boolean = false) {
         Column(modifier = Modifier.verticalScroll(rememberScrollState()).weight(1f, fill = false)) {
           // Short content.
           MarkdownText(
-            "By using this app, you agree to the " +
-              "[Google Terms of Service](https://policies.google.com/terms?hl=en-US).\n\n" +
-              "To learn what information we collect and why, how we use it, " +
-              "and how to review and update it, please review the " +
-              "[Google Privacy Policy](https://policies.google.com/privacy?hl=en-US).\n\n" +
+            "Lumen runs AI models locally on your device. No data leaves your phone.\n\n" +
               "Your use of each model is subject to the applicable model license terms.",
             smallFontSize = true,
             textColor = MaterialTheme.colorScheme.onSurfaceVariant,
