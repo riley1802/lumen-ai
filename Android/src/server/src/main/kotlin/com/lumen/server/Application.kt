@@ -3,6 +3,7 @@ package com.lumen.server
 import com.lumen.server.db.DatabaseFactory
 import com.lumen.server.di.serverModule
 import com.lumen.server.phonedata.PhoneMemoryEnricher
+import com.lumen.server.phonedata.phoneDataPairRoutes
 import com.lumen.server.phonedata.phoneRoutes
 import com.lumen.server.routes.chatRoutes
 import com.lumen.server.routes.conversationRoutes
@@ -85,6 +86,10 @@ fun Application.configureServer() {
     logger.info("Database initialized")
 
     val phoneToken = System.getenv("PHONE_DATA_TOKEN") ?: error("PHONE_DATA_TOKEN env var required")
+    val phoneHost = System.getenv("PHONE_DATA_HOST")
+        ?: error("PHONE_DATA_HOST env var required (set to the Tailscale MagicDNS hostname the phone should use, e.g. desktop.tailnet.ts.net)")
+    val phonePort = System.getenv("SERVER_PORT")?.toIntOrNull() ?: 8080
+    logger.warn("Pairing QR endpoint /api/pair/qr is exposed without auth on this server — do NOT bind to a public network")
     val enricher = koinGet<PhoneMemoryEnricher>()
     enricher.start(CoroutineScope(SupervisorJob() + kotlinx.coroutines.Dispatchers.IO))
     logger.info("Phone memory enricher started")
@@ -98,5 +103,6 @@ fun Application.configureServer() {
         memoryRoutes()
         modelRoutes()
         phoneRoutes(token = phoneToken)
+        phoneDataPairRoutes(host = phoneHost, port = phonePort, token = phoneToken)
     }
 }

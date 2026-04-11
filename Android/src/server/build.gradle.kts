@@ -47,6 +47,10 @@ dependencies {
     // JSONB support for Exposed
     implementation(libs.exposed.json)
 
+    // QR code generation for pair bootstrap
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.zxing:javase:3.5.3")
+
     // Tests
     testImplementation(libs.kotlin.test)
     testImplementation(libs.ktor.server.test.host)
