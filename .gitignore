@@ -1,1 +1,8 @@
 .DS_Store
+.phonedata.env
+.env
+
+# Local tooling / IDE state — per-machine, never push
+.claude/
+.idea/
+.superpowers/
