@@ -43,4 +43,19 @@ dependencies {
 
     // kotlinx
     implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.1")
+
+    // JSONB support for Exposed
+    implementation(libs.exposed.json)
+
+    // Tests
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.ktor.server.test.host)
+    testImplementation(libs.testcontainers.postgres)
+    testImplementation(libs.testcontainers.junit)
+    testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.10.2")
+}
+
+tasks.test {
+    useJUnitPlatform()
 }
