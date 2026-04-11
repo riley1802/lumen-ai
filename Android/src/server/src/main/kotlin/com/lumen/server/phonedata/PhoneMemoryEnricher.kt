@@ -109,13 +109,39 @@ class PhoneMemoryEnricher(
 	}
 
 	private fun extractText(row: StoredPhoneEvent): String? {
-		val pickKey = when (row.source) {
-			"sms" -> "body"
-			"notification" -> "text"
-			"calendar" -> "title"
+		val text = when (row.source) {
+			"sms" -> {
+				val direction = row.payload["direction"].orEmpty()
+				val address = row.payload["address"].orEmpty()
+				val body = row.payload["body"].orEmpty()
+				if (body.isBlank()) "" else "SMS ($direction) with $address: $body"
+			}
+			"notification" -> {
+				val pkg = row.payload["package"].orEmpty()
+				val title = row.payload["title"].orEmpty()
+				val body = row.payload["text"].orEmpty()
+				val parts = listOfNotNull(
+					pkg.takeIf { it.isNotBlank() }?.let { "Notification from $it" },
+					title.takeIf { it.isNotBlank() },
+					body.takeIf { it.isNotBlank() },
+				)
+				if (parts.isEmpty()) "" else parts.joinToString(" — ")
+			}
+			"calendar" -> {
+				val title = row.payload["title"].orEmpty()
+				val desc = row.payload["description"].orEmpty()
+				val loc = row.payload["location"].orEmpty()
+				if (title.isBlank()) "" else listOfNotNull(
+					"Calendar: $title",
+					loc.takeIf { it.isNotBlank() }?.let { "at $it" },
+					desc.takeIf { it.isNotBlank() },
+				).joinToString(" — ")
+			}
+			"clipboard" -> row.payload["text"].orEmpty()
+			"contacts" -> row.payload["displayName"]?.let { "Contact: $it" }.orEmpty()
 			else -> return null
 		}
-		return row.payload[pickKey]?.takeIf { it.isNotBlank() }
+		return text.takeIf { it.isNotBlank() }
 	}
 }
 

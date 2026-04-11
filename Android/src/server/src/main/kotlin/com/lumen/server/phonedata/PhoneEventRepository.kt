@@ -14,7 +14,7 @@ import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.jetbrains.exposed.sql.update
 
-private val MEMORY_WORTHY_SOURCES = setOf("sms", "notification", "calendar")
+private val MEMORY_WORTHY_SOURCES = setOf("sms", "notification", "calendar", "clipboard", "contacts")
 
 interface PhoneEventRepository {
 	fun upsertBatch(deviceId: String, events: List<PhoneEventDto>): PhoneEventBatchAck

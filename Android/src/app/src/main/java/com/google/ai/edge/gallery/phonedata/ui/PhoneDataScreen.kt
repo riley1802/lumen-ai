@@ -1,5 +1,8 @@
 package com.google.ai.edge.gallery.phonedata.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -46,10 +49,11 @@ fun PhoneDataScreen(
 	viewModel: PhoneDataViewModel = koinViewModel(),
 ) {
 	val state by viewModel.state.collectAsState()
+	val context = LocalContext.current
 
-	val smsPermission = rememberLauncherForActivityResult(
-		ActivityResultContracts.RequestPermission()
-	) { granted -> if (granted) viewModel.refresh() }
+	val multiPermission = rememberLauncherForActivityResult(
+		ActivityResultContracts.RequestMultiplePermissions()
+	) { viewModel.refresh() }
 
 	Scaffold(
 		topBar = {
@@ -88,7 +92,26 @@ fun PhoneDataScreen(
 					SourceCard(
 						row = row,
 						onGrant = {
-							if (row.source == "sms") smsPermission.launch(android.Manifest.permission.READ_SMS)
+							val perms = PhoneDataViewModel.runtimePermissionsFor(row.source)
+							if (perms.isNotEmpty()) {
+								multiPermission.launch(perms.toTypedArray())
+							} else when (row.source) {
+								"usagestats" -> context.startActivity(
+									Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+										.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+								)
+								"notification" -> context.startActivity(
+									Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+										.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+								)
+								"clipboard" -> { /* no grant — needs foreground use */ }
+								else -> context.startActivity(
+									Intent(
+										Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+										Uri.fromParts("package", context.packageName, null),
+									).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+								)
+							}
 						},
 						onBackfill = { viewModel.backfill(row.source) },
 					)

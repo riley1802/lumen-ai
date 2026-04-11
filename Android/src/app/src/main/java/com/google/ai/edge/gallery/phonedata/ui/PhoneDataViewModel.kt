@@ -5,8 +5,11 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import android.os.Build
 import com.google.ai.edge.gallery.phonedata.Collector
 import com.google.ai.edge.gallery.phonedata.CollectorState
+import com.google.ai.edge.gallery.phonedata.collectors.NotificationCollector
+import com.google.ai.edge.gallery.phonedata.collectors.UsageStatsCollector
 import com.google.ai.edge.gallery.phonedata.outbox.PendingEventDao
 import com.google.ai.edge.gallery.phonedata.outbox.PendingEventEntity
 import com.google.ai.edge.gallery.phonedata.pairing.PairingState
@@ -57,10 +60,10 @@ class PhoneDataViewModel(
 			val pairing = pairingStore.read()
 			val pending = dao.peek(100)
 			val statusByName: Map<String, SyncSourceStatus> = emptyMap()  // Phase 1 stub; see note below
-			val rows = collectors.map { c ->
+			val rows = collectors.sortedBy { SOURCE_ORDER[it.source] ?: 999 }.map { c ->
 				SourceRow(
 					source = c.source,
-					label = c.source.replaceFirstChar { it.uppercase() },
+					label = labelFor(c.source),
 					collectorState = c.state,
 					permissionGranted = isPermissionGranted(c.source),
 					pendingLocal = pending.count { it.source == c.source },
@@ -105,10 +108,70 @@ class PhoneDataViewModel(
 	)
 
 	private fun isPermissionGranted(source: String): Boolean {
-		val perm = when (source) {
-			"sms" -> android.Manifest.permission.READ_SMS
-			else -> return false
+		val ctx = getApplication<Application>()
+		val perms = runtimePermissionsFor(source)
+		if (perms.isEmpty()) {
+			// Special grants (usage access, notification listener) live outside runtime permissions.
+			return when (source) {
+				"usagestats" -> UsageStatsCollector.hasUsageAccess(ctx)
+				"notification" -> NotificationCollector.isListenerEnabled(ctx)
+				"clipboard" -> true  // no permission needed; works only while foreground service runs
+				else -> false
+			}
 		}
-		return ContextCompat.checkSelfPermission(getApplication(), perm) == PackageManager.PERMISSION_GRANTED
+		return perms.all { ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED }
+	}
+
+	companion object {
+		private val SOURCE_ORDER = mapOf(
+			"sms" to 0,
+			"calllog" to 1,
+			"contacts" to 2,
+			"calendar" to 3,
+			"notification" to 4,
+			"clipboard" to 5,
+			"usagestats" to 6,
+			"photos" to 7,
+			"files" to 8,
+			"location" to 9,
+		)
+
+		fun labelFor(source: String): String = when (source) {
+			"sms" -> "SMS"
+			"calllog" -> "Call log"
+			"contacts" -> "Contacts"
+			"calendar" -> "Calendar"
+			"notification" -> "Notifications"
+			"clipboard" -> "Clipboard"
+			"usagestats" -> "App usage"
+			"photos" -> "Photos (metadata)"
+			"files" -> "Files"
+			"location" -> "Location"
+			else -> source.replaceFirstChar { it.uppercase() }
+		}
+
+		fun runtimePermissionsFor(source: String): List<String> = when (source) {
+			"sms" -> listOf(android.Manifest.permission.READ_SMS)
+			"calllog" -> listOf(android.Manifest.permission.READ_CALL_LOG)
+			"contacts" -> listOf(android.Manifest.permission.READ_CONTACTS)
+			"calendar" -> listOf(android.Manifest.permission.READ_CALENDAR)
+			"photos" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+				listOf(android.Manifest.permission.READ_MEDIA_IMAGES)
+			else emptyList()
+			"files" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+				listOf(
+					android.Manifest.permission.READ_MEDIA_IMAGES,
+					android.Manifest.permission.READ_MEDIA_VIDEO,
+					android.Manifest.permission.READ_MEDIA_AUDIO,
+				)
+			else emptyList()
+			"location" -> listOf(
+				android.Manifest.permission.ACCESS_FINE_LOCATION,
+				android.Manifest.permission.ACCESS_COARSE_LOCATION,
+			)
+			// Notification + UsageStats + Clipboard have no runtime permissions
+			// (listener/special access grants, and clipboard needs foreground only).
+			else -> emptyList()
+		}
 	}
 }

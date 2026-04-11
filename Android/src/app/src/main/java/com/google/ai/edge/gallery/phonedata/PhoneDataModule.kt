@@ -1,7 +1,16 @@
 package com.google.ai.edge.gallery.phonedata
 
 import android.content.Context
+import com.google.ai.edge.gallery.phonedata.collectors.CallLogCollector
+import com.google.ai.edge.gallery.phonedata.collectors.CalendarCollector
+import com.google.ai.edge.gallery.phonedata.collectors.ClipboardCollector
+import com.google.ai.edge.gallery.phonedata.collectors.ContactsCollector
+import com.google.ai.edge.gallery.phonedata.collectors.FilesCollector
+import com.google.ai.edge.gallery.phonedata.collectors.LocationCollector
+import com.google.ai.edge.gallery.phonedata.collectors.NotificationCollector
+import com.google.ai.edge.gallery.phonedata.collectors.PhotosMetadataCollector
 import com.google.ai.edge.gallery.phonedata.collectors.SmsCollector
+import com.google.ai.edge.gallery.phonedata.collectors.UsageStatsCollector
 import com.google.ai.edge.gallery.phonedata.discovery.TailscaleDiscovery
 import com.google.ai.edge.gallery.phonedata.outbox.OutboxDatabase
 import com.google.ai.edge.gallery.phonedata.outbox.PendingEventDao
@@ -35,10 +44,32 @@ val phoneDataModule = module {
 	single<PhoneDataSyncClientLike> { PhoneDataSyncClient(get(named("phonedataKtor"))) }
 
 	single { SmsCollector(get<Context>()) }
+	single { CallLogCollector(get<Context>()) }
+	single { ContactsCollector(get<Context>()) }
+	single { CalendarCollector(get<Context>()) }
+	single { PhotosMetadataCollector(get<Context>()) }
+	single { FilesCollector(get<Context>()) }
+	single { NotificationCollector(get<Context>()) }
+	single { UsageStatsCollector(get<Context>()) }
+	single { ClipboardCollector(get<Context>()) }
+	single { LocationCollector(get<Context>()) }
 	// Named qualifier required: Koin erases generics at JVM runtime so Set<Collector>
 	// and the pre-existing Set<CustomTask> binding in AppModule would otherwise collide
 	// and return each other, crashing ModelManagerViewModel with a ClassCastException.
-	single<Set<Collector>>(named("phonedataCollectors")) { setOf(get<SmsCollector>()) }
+	single<Set<Collector>>(named("phonedataCollectors")) {
+		setOf(
+			get<SmsCollector>(),
+			get<CallLogCollector>(),
+			get<ContactsCollector>(),
+			get<CalendarCollector>(),
+			get<PhotosMetadataCollector>(),
+			get<FilesCollector>(),
+			get<NotificationCollector>(),
+			get<UsageStatsCollector>(),
+			get<ClipboardCollector>(),
+			get<LocationCollector>(),
+		)
+	}
 
 	single {
 		SyncEngine(
