@@ -17,6 +17,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -87,5 +88,29 @@ class PhoneExplorerViewModelTest {
 		vm.selectBrowseSource(null)
 		advanceUntilIdle()
 		assertTrue(vm.state.value.browse.endReached)
+	}
+
+	@Test
+	fun `loadDashboard sets error state on failure`() = runTest(dispatcher) {
+		val vm = PhoneExplorerViewModel(
+			pairingProvider = { pairing },
+			client = FakeExplorerClient(throwOn = "aggregate"),
+		)
+		vm.loadDashboard()
+		advanceUntilIdle()
+		assertEquals(false, vm.state.value.dashboard.isLoading)
+		assertNotNull(vm.state.value.dashboard.error)
+	}
+
+	@Test
+	fun `ask sets error state on stream failure`() = runTest(dispatcher) {
+		val vm = PhoneExplorerViewModel(
+			pairingProvider = { pairing },
+			client = FakeExplorerClient(throwOn = "ask"),
+		)
+		vm.ask("what do you know")
+		advanceUntilIdle()
+		assertEquals(false, vm.state.value.ask.isStreaming)
+		assertNotNull(vm.state.value.ask.error)
 	}
 }

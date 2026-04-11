@@ -115,7 +115,7 @@ class PhoneExplorerViewModel(
 							isLoading = false,
 							rows = merged,
 							nextCursor = page.nextBeforeCapturedAtEpochMs,
-							endReached = page.nextBeforeCapturedAtEpochMs == null,
+							endReached = page.nextBeforeCapturedAtEpochMs == null || page.events.isEmpty(),
 						),
 					)
 				}
@@ -138,10 +138,14 @@ class PhoneExplorerViewModel(
 			val pairing = pairingProvider() ?: return@launch
 			runCatching { client.search(pairing, query, source = null, limit = 30) }
 				.onSuccess { resp ->
-					_state.update { it.copy(search = it.search.copy(isLoading = false, hits = resp.hits)) }
+					if (_state.value.search.query == query) {
+						_state.update { it.copy(search = it.search.copy(isLoading = false, hits = resp.hits)) }
+					}
 				}
 				.onFailure { e ->
-					_state.update { it.copy(search = it.search.copy(isLoading = false, error = e.message ?: "unknown")) }
+					if (_state.value.search.query == query) {
+						_state.update { it.copy(search = it.search.copy(isLoading = false, error = e.message ?: "unknown")) }
+					}
 				}
 		}
 	}
