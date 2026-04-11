@@ -24,6 +24,7 @@ services:
       EMBEDDING_MODEL: nomic-embed-text
       EXTRACTION_MODEL: gemma3:4b
       PHONE_DATA_TOKEN: ${PHONE_DATA_TOKEN:-changeme-set-this-via-env}
+      PHONE_DATA_HOST: ${PHONE_DATA_HOST:-desktop.tailnet.ts.net}
     depends_on:
       - postgres
 
