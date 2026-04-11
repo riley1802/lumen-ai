@@ -19,6 +19,7 @@ package com.google.ai.edge.gallery
 import android.app.Application
 import com.google.ai.edge.gallery.data.DataStoreRepository
 import com.google.ai.edge.gallery.di.appModule
+import com.google.ai.edge.gallery.phonedata.phoneDataModule
 import com.google.ai.edge.gallery.ui.theme.ThemeSettings
 import com.google.firebase.FirebaseApp
 import com.lumen.shared.di.sharedModule
@@ -35,7 +36,7 @@ class GalleryApplication : Application() {
 
     startKoin {
       androidContext(this@GalleryApplication)
-      modules(sharedModule, appModule)
+      modules(sharedModule, appModule, phoneDataModule)
     }
 
     // Load saved theme.
