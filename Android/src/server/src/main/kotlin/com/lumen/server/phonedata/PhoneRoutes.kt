@@ -14,6 +14,9 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import org.koin.ktor.ext.inject
+import org.slf4j.LoggerFactory
+
+private val phoneRoutesLogger = LoggerFactory.getLogger("com.lumen.server.phonedata.PhoneRoutes")
 
 fun Route.phoneRoutes(token: String) {
 	val repo by inject<PhoneEventRepository>()
@@ -137,19 +140,24 @@ fun Route.phoneRoutes(token: String) {
 				limit = req.limit.coerceIn(1, 100),
 				sourceFilter = req.source,
 			)
-			call.respond(
-				PhoneSearchResponse(
-					hits = hits.map {
-						PhoneSearchHitDto(
-							memoryId = it.id,
-							content = it.content,
-							sourceConversationId = it.sourceConversationId ?: "",
-							createdAtEpochMs = it.createdAt.toEpochMilliseconds(),
-						)
-					},
-					query = req.query,
-				),
-			)
+			val mappedHits = hits.mapNotNull { m ->
+				val sourceConvoId = m.sourceConversationId
+				if (sourceConvoId == null) {
+					phoneRoutesLogger.warn(
+						"phone search dropped hit with null sourceConversationId: memoryId={}",
+						m.id,
+					)
+					null
+				} else {
+					PhoneSearchHitDto(
+						memoryId = m.id,
+						content = m.content,
+						sourceConversationId = sourceConvoId,
+						createdAtEpochMs = m.createdAt.toEpochMilliseconds(),
+					)
+				}
+			}
+			call.respond(PhoneSearchResponse(hits = mappedHits, query = req.query))
 		}
 	}
 }

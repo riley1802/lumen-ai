@@ -133,6 +133,33 @@ class PhoneSearchRoutesTest {
 	}
 
 	@Test
+	fun `search returns 503 when embedding fails`() = testApplication {
+		val memoryRepo = ThrowingSearchMemoryRepository()
+		val fakeEmbeddingService = fakeFailingEmbeddingService()
+		application {
+			install(Koin) {
+				modules(
+					module {
+						single<PhoneEventRepository> { NoopPhoneEventRepository() }
+						single<MemoryRepository> { memoryRepo }
+						single { fakeEmbeddingService }
+					},
+				)
+			}
+			install(ContentNegotiation) { json() }
+			routing { phoneRoutes(token = TEST_TOKEN) }
+		}
+		val client = createClient { install(ClientContentNegotiation) { json() } }
+
+		val resp = client.post("/api/phone/search") {
+			headers { append(HttpHeaders.Authorization, "Bearer $TEST_TOKEN") }
+			contentType(ContentType.Application.Json)
+			setBody(PhoneSearchRequest(query = "dinner", limit = 5))
+		}
+		assertEquals(HttpStatusCode.ServiceUnavailable, resp.status)
+	}
+
+	@Test
 	fun `search rejects missing bearer`() = testApplication {
 		val memoryRepo = FakeSearchMemoryRepository()
 		val fakeEmbeddingService = fakeEmbeddingService(FloatArray(768) { 0.1f })
@@ -178,6 +205,40 @@ private fun fakeEmbeddingService(vector: FloatArray): EmbeddingService {
 		}
 	}
 	return EmbeddingService(mockClient, "http://mock", "nomic-embed-text")
+}
+
+// Build an EmbeddingService whose backing HttpClient always returns 503. The
+// production EmbeddingService.embed() treats any non-OK status as failure and
+// returns null, which is exactly the path we want to exercise here.
+private fun fakeFailingEmbeddingService(): EmbeddingService {
+	val mockClient = HttpClient(MockEngine) {
+		engine {
+			addHandler { _ ->
+				respond(
+					content = ByteReadChannel("""{"error":"model unavailable"}"""),
+					status = HttpStatusCode.ServiceUnavailable,
+					headers = headersOf(HttpHeaders.ContentType, "application/json"),
+				)
+			}
+		}
+	}
+	return EmbeddingService(mockClient, "http://mock", "nomic-embed-text")
+}
+
+// Memory repo variant whose getRelevantPhoneMemories throws if called — used
+// to prove the 503 embedding-failure path short-circuits before touching the
+// memory layer.
+private class ThrowingSearchMemoryRepository : MemoryRepository {
+	override suspend fun store(entry: MemoryEntry, embedding: FloatArray) {}
+	override suspend fun getRelevant(queryEmbedding: FloatArray, limit: Int): List<MemoryEntry> = emptyList()
+	override suspend fun getRelevantPhoneMemories(
+		queryEmbedding: FloatArray,
+		limit: Int,
+		sourceFilter: String?,
+	): List<MemoryEntry> = throw AssertionError("getRelevantPhoneMemories must not be called when embedding fails")
+	override suspend fun listAll(): List<MemoryEntry> = emptyList()
+	override suspend fun delete(id: String) {}
+	override suspend fun deleteByConversation(conversationId: String) {}
 }
 
 private class FakeSearchMemoryRepository : MemoryRepository {
