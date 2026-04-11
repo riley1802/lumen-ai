@@ -1,0 +1,121 @@
+package com.lumen.server.phonedata
+
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
+import org.jetbrains.exposed.sql.SortOrder
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.less
+import org.jetbrains.exposed.sql.and
+import org.jetbrains.exposed.sql.count
+import org.jetbrains.exposed.sql.insertIgnore
+import org.jetbrains.exposed.sql.max
+import org.jetbrains.exposed.sql.select
+import org.jetbrains.exposed.sql.selectAll
+import org.jetbrains.exposed.sql.transactions.transaction
+import org.jetbrains.exposed.sql.update
+
+private val MEMORY_WORTHY_SOURCES = setOf("sms", "notification", "calendar")
+
+interface PhoneEventRepository {
+	fun upsertBatch(deviceId: String, events: List<PhoneEventDto>): PhoneEventBatchAck
+	fun status(): List<PhoneSourceStatus>
+	fun claimUnprocessedMemoryWorthy(limit: Int): List<StoredPhoneEvent>
+	fun markMemoryProcessed(ids: List<String>)
+	fun bumpMemoryAttempts(ids: List<String>)
+}
+
+data class StoredPhoneEvent(
+	val id: String,
+	val source: String,
+	val eventHash: String,
+	val payload: Map<String, String>,
+)
+
+class PostgresPhoneEventRepository : PhoneEventRepository {
+
+	override fun upsertBatch(deviceId: String, events: List<PhoneEventDto>): PhoneEventBatchAck = transaction {
+		var accepted = 0
+		val now = Clock.System.now()
+		for (e in events) {
+			val inserted = PhoneEvents.insertIgnore { row ->
+				row[PhoneEvents.id] = e.id
+				row[PhoneEvents.eventSource] = e.source
+				row[PhoneEvents.eventHash] = e.eventHash
+				row[PhoneEvents.deviceId] = deviceId
+				row[PhoneEvents.capturedAt] = Instant.fromEpochMilliseconds(e.capturedAtEpochMs)
+				row[PhoneEvents.ingestedAt] = now
+				row[PhoneEvents.memoryProcessed] = false
+				row[PhoneEvents.memoryAttempts] = 0
+				row[PhoneEvents.payload] = e.payload
+			}.insertedCount
+			if (inserted > 0) accepted++
+		}
+		PhoneEventBatchAck(
+			accepted = accepted,
+			duplicates = events.size - accepted,
+		)
+	}
+
+	override fun status(): List<PhoneSourceStatus> = transaction {
+		val countCol = PhoneEvents.id.count()
+		val maxCaptured = PhoneEvents.capturedAt.max()
+		val maxIngested = PhoneEvents.ingestedAt.max()
+		PhoneEvents
+			.slice(PhoneEvents.eventSource, countCol, maxCaptured, maxIngested)
+			.selectAll()
+			.groupBy(PhoneEvents.eventSource)
+			.map { row ->
+				PhoneSourceStatus(
+					source = row[PhoneEvents.eventSource],
+					count = row[countCol],
+					lastCapturedAtEpochMs = row[maxCaptured]?.toEpochMilliseconds(),
+					lastIngestedAtEpochMs = row[maxIngested]?.toEpochMilliseconds(),
+				)
+			}
+	}
+
+	override fun claimUnprocessedMemoryWorthy(limit: Int): List<StoredPhoneEvent> = transaction {
+		PhoneEvents
+			.select {
+				(PhoneEvents.memoryProcessed eq false) and
+					(PhoneEvents.eventSource inList MEMORY_WORTHY_SOURCES.toList()) and
+					(PhoneEvents.memoryAttempts less 3)
+			}
+			.orderBy(PhoneEvents.ingestedAt to SortOrder.ASC)
+			.limit(limit)
+			.map { row ->
+				StoredPhoneEvent(
+					id = row[PhoneEvents.id],
+					source = row[PhoneEvents.eventSource],
+					eventHash = row[PhoneEvents.eventHash],
+					payload = row[PhoneEvents.payload],
+				)
+			}
+	}
+
+	override fun markMemoryProcessed(ids: List<String>) {
+		if (ids.isEmpty()) return
+		transaction {
+			PhoneEvents.update({ PhoneEvents.id inList ids }) {
+				it[memoryProcessed] = true
+			}
+		}
+	}
+
+	override fun bumpMemoryAttempts(ids: List<String>) {
+		if (ids.isEmpty()) return
+		transaction {
+			// Two-step read-then-write avoids needing a SQL expression for `attempts + 1`
+			// in this version of Exposed; the rows are tiny so this is fine.
+			val current = PhoneEvents
+				.slice(PhoneEvents.id, PhoneEvents.memoryAttempts)
+				.select { PhoneEvents.id inList ids }
+				.associate { it[PhoneEvents.id] to it[PhoneEvents.memoryAttempts] }
+			for ((id, attempts) in current) {
+				PhoneEvents.update({ PhoneEvents.id eq id }) {
+					it[memoryAttempts] = attempts + 1
+				}
+			}
+		}
+	}
+}

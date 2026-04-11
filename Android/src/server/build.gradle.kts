@@ -58,4 +58,6 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    environment("DOCKER_HOST", "unix:///var/run/docker.sock")
+    jvmArgs("-Dapi.version=1.40")
 }
