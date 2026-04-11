@@ -1,3 +1,0 @@
-# The reassembled APK (137 MB, too large for git). Always regenerable
-# from the part files via ./reassemble.sh.
-app-debug.apk

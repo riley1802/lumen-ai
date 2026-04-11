@@ -29,8 +29,6 @@ import com.google.ai.edge.gallery.UserDataSerializer
 import com.google.ai.edge.gallery.customtasks.agentchat.AgentChatTask
 import com.google.ai.edge.gallery.customtasks.common.CustomTask
 import com.google.ai.edge.gallery.customtasks.examplecustomtask.ExampleCustomTaskViewModel
-import com.google.ai.edge.gallery.customtasks.gardenlab.GardenLabTask
-import com.google.ai.edge.gallery.customtasks.gardenlab.GardenLabViewModel
 import com.google.ai.edge.gallery.customtasks.mobileactions.MobileActionsTask
 import com.google.ai.edge.gallery.customtasks.mobileactions.MobileActionsViewModel
 import com.google.ai.edge.gallery.customtasks.agentchat.SkillManagerViewModel
@@ -131,7 +129,6 @@ val appModule = module {
 			LlmAskAudioTask(),
 			LlmSingleTurnTask(),
 			TinyGardenTask(),
-			GardenLabTask(),
 			MobileActionsTask(),
 			AgentChatTask(),
 		)
@@ -148,7 +145,6 @@ val appModule = module {
 	viewModel { LlmSingleTurnViewModel() }
 	viewModel { ExampleCustomTaskViewModel() }
 	viewModel { TinyGardenViewModel(get(), get()) }
-	viewModel { GardenLabViewModel(get()) }
 	viewModel { MobileActionsViewModel(get()) }
 	viewModel { SkillManagerViewModel(get(), get()) }
 }
