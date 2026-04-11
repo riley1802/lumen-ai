@@ -14,6 +14,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import org.koin.core.qualifier.named
 import java.util.UUID
 
 private const val KEY_SOURCE = "source"
@@ -23,7 +24,7 @@ class BackfillWorker(
 	params: WorkerParameters,
 ) : CoroutineWorker(context, params), KoinComponent {
 
-	private val collectors: Set<Collector> by inject()
+	private val collectors: Set<Collector> by inject(named("phonedataCollectors"))
 	private val dao: PendingEventDao by inject()
 	private val json = Json { encodeDefaults = true }
 

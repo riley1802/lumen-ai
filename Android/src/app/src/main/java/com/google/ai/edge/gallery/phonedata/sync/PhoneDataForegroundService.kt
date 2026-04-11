@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.koin.android.ext.android.inject
+import org.koin.core.qualifier.named
 import java.util.UUID
 
 private const val CHANNEL_ID = "phonedata_sync"
@@ -33,7 +34,7 @@ private const val NOTIF_ID = 4711
 class PhoneDataForegroundService : Service() {
 
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-	private val collectors: Set<Collector> by inject()
+	private val collectors: Set<Collector> by inject(named("phonedataCollectors"))
 	private val dao: PendingEventDao by inject()
 	private val syncEngine: SyncEngine by inject()
 	private val json = Json { encodeDefaults = true }

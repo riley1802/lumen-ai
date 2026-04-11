@@ -35,7 +35,10 @@ val phoneDataModule = module {
 	single<PhoneDataSyncClientLike> { PhoneDataSyncClient(get(named("phonedataKtor"))) }
 
 	single { SmsCollector(get<Context>()) }
-	single<Set<Collector>> { setOf(get<SmsCollector>()) }
+	// Named qualifier required: Koin erases generics at JVM runtime so Set<Collector>
+	// and the pre-existing Set<CustomTask> binding in AppModule would otherwise collide
+	// and return each other, crashing ModelManagerViewModel with a ClassCastException.
+	single<Set<Collector>>(named("phonedataCollectors")) { setOf(get<SmsCollector>()) }
 
 	single {
 		SyncEngine(
@@ -58,7 +61,7 @@ val phoneDataModule = module {
 		PhoneDataViewModel(
 			app = get(),
 			pairingStore = get(),
-			collectors = get(),
+			collectors = get(named("phonedataCollectors")),
 			dao = get(),
 			syncEngine = get(),
 		)
