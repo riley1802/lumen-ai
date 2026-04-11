@@ -80,6 +80,25 @@ fun Route.phoneRoutes(token: String) {
 			val nextBefore = dtos.lastOrNull()?.capturedAtEpochMs
 			call.respond(PhoneEventsPageResponse(events = dtos, nextBeforeCapturedAtEpochMs = nextBefore))
 		}
+
+		get("/aggregate") {
+			if (!call.authorized(token)) {
+				call.respondText("""{"error":"unauthorized"}""", ContentType.Application.Json, HttpStatusCode.Unauthorized)
+				return@get
+			}
+			val days = (call.request.queryParameters["days"]?.toIntOrNull() ?: 30).coerceIn(1, 365)
+			val source = call.request.queryParameters["source"]?.takeIf { it.isNotBlank() }
+			val now = System.currentTimeMillis()
+			val since = now - days * 24L * 60 * 60 * 1000
+			val buckets = repo.aggregateDaily(source, sinceEpochMs = since, untilEpochMs = now)
+			call.respond(
+				PhoneAggregateResponse(
+					buckets = buckets.map { PhoneAggregateBucketDto(it.source, it.dayEpochMs, it.count) },
+					sinceEpochMs = since,
+					untilEpochMs = now,
+				),
+			)
+		}
 	}
 }
 
