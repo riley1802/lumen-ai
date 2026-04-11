@@ -126,9 +126,11 @@ dependencies {
   implementation(libs.moshi.kotlin)
   testImplementation(libs.junit)
   // Phone data tests
+  testImplementation(libs.kotlin.test)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.androidx.room.testing)
   testImplementation(libs.robolectric)
+  testImplementation(libs.androidx.test.core)
   testImplementation(libs.ktor.client.mock)
   androidTestImplementation(libs.androidx.junit)
   androidTestImplementation(libs.androidx.espresso.core)
@@ -136,7 +138,8 @@ dependencies {
   androidTestImplementation(libs.androidx.ui.test.junit4)
   debugImplementation(libs.androidx.ui.tooling)
   debugImplementation(libs.androidx.ui.test.manifest)
-  ksp(libs.moshi.kotlin.codegen)
+  // moshi-kotlin-codegen removed: incompatible with KSP2 AA mode (Moshi 1.15.2 issue).
+  // moshi-kotlin reflection adapter already present and handles all @JsonClass usages.
   implementation(libs.mlkit.genai.prompt)
 }
 
