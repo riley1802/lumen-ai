@@ -7,7 +7,7 @@ First build of the [Garden Lab](../specs/2026-04-11-garden-lab-design.md) task.
 - Build: `./gradlew :app:assembleDebug`
 - Build env: Gradle 8.10.2, JDK 21, Android SDK 35, build-tools 35.0.0
 - Output path: `Android/src/app/build/outputs/apk/debug/app-debug.apk`
-- Artifact (local stage): `artifacts/lumen-gardenlab-debug.apk`
+- Staged (outside repo, 137 MB > GitHub's 100 MB limit): `/home/user/lumen-apk-release/lumen-gardenlab-debug.apk`
 - Size: 137 MB
 - SHA256: `4b5dc57a2f19ecd203115710df4ac08ac316d2d4847ac00111252ff54964c8c1`
 
@@ -41,7 +41,7 @@ release asset manually, e.g.:
 
 ```
 gh release create gardenlab-v0.1.0 \
-    artifacts/lumen-gardenlab-debug.apk \
+    /home/user/lumen-apk-release/lumen-gardenlab-debug.apk \
     --title "Garden Lab v0.1.0" \
     --target def9592 \
     --notes-file docs/superpowers/builds/2026-04-11-gardenlab-v0.1.0.md
