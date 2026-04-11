@@ -68,9 +68,16 @@ data class ExplorerAskRequest(
 	val memoryLimit: Int = 10,
 )
 
-class PhoneDataExplorerClient(private val http: HttpClient) {
+interface PhoneDataExplorerClientLike {
+	suspend fun listEvents(pairing: PairingState, source: String?, before: Long?, limit: Int): ExplorerEventsPage
+	suspend fun aggregate(pairing: PairingState, days: Int, source: String?): ExplorerAggregateResponse
+	suspend fun search(pairing: PairingState, query: String, source: String?, limit: Int): ExplorerSearchResponse
+	fun ask(pairing: PairingState, question: String, source: String?, model: String): Flow<String>
+}
 
-	suspend fun listEvents(
+class PhoneDataExplorerClient(private val http: HttpClient) : PhoneDataExplorerClientLike {
+
+	override suspend fun listEvents(
 		pairing: PairingState,
 		source: String?,
 		before: Long?,
@@ -85,7 +92,7 @@ class PhoneDataExplorerClient(private val http: HttpClient) {
 		return resp.body()
 	}
 
-	suspend fun aggregate(pairing: PairingState, days: Int, source: String?): ExplorerAggregateResponse {
+	override suspend fun aggregate(pairing: PairingState, days: Int, source: String?): ExplorerAggregateResponse {
 		require(pairing.isPaired) { "Not paired" }
 		val sb = StringBuilder("http://${pairing.host}:${pairing.port}/api/phone/aggregate?days=$days")
 		if (source != null) sb.append("&source=$source")
@@ -94,7 +101,7 @@ class PhoneDataExplorerClient(private val http: HttpClient) {
 		return resp.body()
 	}
 
-	suspend fun search(pairing: PairingState, query: String, source: String?, limit: Int): ExplorerSearchResponse {
+	override suspend fun search(pairing: PairingState, query: String, source: String?, limit: Int): ExplorerSearchResponse {
 		require(pairing.isPaired) { "Not paired" }
 		val resp: HttpResponse = http.post("http://${pairing.host}:${pairing.port}/api/phone/search") {
 			authed(pairing)
@@ -105,7 +112,7 @@ class PhoneDataExplorerClient(private val http: HttpClient) {
 		return resp.body()
 	}
 
-	fun ask(pairing: PairingState, question: String, source: String?, model: String): Flow<String> = flow {
+	override fun ask(pairing: PairingState, question: String, source: String?, model: String): Flow<String> = flow {
 		require(pairing.isPaired) { "Not paired" }
 		val resp: HttpResponse = http.post("http://${pairing.host}:${pairing.port}/api/phone/ask") {
 			authed(pairing)

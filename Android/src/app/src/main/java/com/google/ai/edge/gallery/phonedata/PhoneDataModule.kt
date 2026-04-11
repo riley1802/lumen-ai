@@ -18,10 +18,12 @@ import com.google.ai.edge.gallery.phonedata.pairing.PairingStore
 import com.google.ai.edge.gallery.phonedata.sync.NetworkModeController
 import com.google.ai.edge.gallery.phonedata.sync.PhoneDataController
 import com.google.ai.edge.gallery.phonedata.sync.PhoneDataExplorerClient
+import com.google.ai.edge.gallery.phonedata.sync.PhoneDataExplorerClientLike
 import com.google.ai.edge.gallery.phonedata.sync.PhoneDataSyncClient
 import com.google.ai.edge.gallery.phonedata.sync.PhoneDataSyncClientLike
 import com.google.ai.edge.gallery.phonedata.sync.SyncEngine
 import com.google.ai.edge.gallery.phonedata.ui.PhoneDataViewModel
+import com.google.ai.edge.gallery.phonedata.ui.explorer.PhoneExplorerViewModel
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -44,7 +46,7 @@ val phoneDataModule = module {
 		}
 	}
 	single<PhoneDataSyncClientLike> { PhoneDataSyncClient(get(named("phonedataKtor"))) }
-	single { PhoneDataExplorerClient(http = get(named("phonedataKtor"))) }
+	single<PhoneDataExplorerClientLike> { PhoneDataExplorerClient(http = get(named("phonedataKtor"))) }
 
 	single { SmsCollector(get<Context>()) }
 	single { CallLogCollector(get<Context>()) }
@@ -106,6 +108,13 @@ val phoneDataModule = module {
 			dao = get(),
 			syncEngine = get(),
 			controller = get(),
+		)
+	}
+
+	viewModel {
+		PhoneExplorerViewModel(
+			pairingProvider = { get<PairingStore>().read() },
+			client = get(),
 		)
 	}
 }
