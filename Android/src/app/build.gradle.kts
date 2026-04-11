@@ -65,6 +65,11 @@ android {
     compose = true
     buildConfig = true
   }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+    }
+  }
 }
 
 dependencies {
@@ -81,6 +86,17 @@ dependencies {
   implementation(libs.kotlin.reflect)
   implementation(libs.material.icon.extended)
   implementation(libs.androidx.work.runtime)
+  // Room (phone data outbox)
+  implementation(libs.androidx.room.runtime)
+  implementation(libs.androidx.room.ktx)
+  ksp(libs.androidx.room.compiler)
+
+  // Ktor client (talks to lumen-server over the tailnet)
+  implementation(libs.ktor.client.core)
+  implementation(libs.ktor.client.cio)
+  implementation(libs.ktor.client.content.negotiation)
+  implementation(libs.ktor.serialization.kotlinx.json)
+
   implementation(libs.androidx.datastore)
   implementation(libs.com.google.code.gson)
   implementation(libs.androidx.lifecycle.process)
@@ -109,6 +125,11 @@ dependencies {
   implementation(libs.androidx.exifinterface)
   implementation(libs.moshi.kotlin)
   testImplementation(libs.junit)
+  // Phone data tests
+  testImplementation(libs.kotlinx.coroutines.test)
+  testImplementation(libs.androidx.room.testing)
+  testImplementation(libs.robolectric)
+  testImplementation(libs.ktor.client.mock)
   androidTestImplementation(libs.androidx.junit)
   androidTestImplementation(libs.androidx.espresso.core)
   androidTestImplementation(platform(libs.androidx.compose.bom))
