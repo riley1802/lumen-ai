@@ -56,12 +56,13 @@ import com.google.ai.edge.gallery.ui.llmsingleturn.LlmSingleTurnTask
 import com.google.ai.edge.gallery.ui.llmsingleturn.LlmSingleTurnViewModel
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 val appModule = module {
 
-	// DataStores
-	single {
+	// DataStores (named qualifiers required — Koin erases generics and can't distinguish DataStore<Settings> from DataStore<Skills> etc.)
+	single(named("settings")) {
 		val context: Context = get()
 		DataStoreFactory.create(
 			serializer = SettingsSerializer,
@@ -69,7 +70,7 @@ val appModule = module {
 		)
 	}
 
-	single {
+	single(named("cutouts")) {
 		val context: Context = get()
 		DataStoreFactory.create(
 			serializer = CutoutsSerializer,
@@ -77,7 +78,7 @@ val appModule = module {
 		)
 	}
 
-	single {
+	single(named("userData")) {
 		val context: Context = get()
 		DataStoreFactory.create(
 			serializer = UserDataSerializer,
@@ -85,7 +86,7 @@ val appModule = module {
 		)
 	}
 
-	single {
+	single(named("benchmarkResults")) {
 		val context: Context = get()
 		DataStoreFactory.create(
 			serializer = BenchmarkResultsSerializer,
@@ -93,7 +94,7 @@ val appModule = module {
 		)
 	}
 
-	single {
+	single(named("skills")) {
 		val context: Context = get()
 		DataStoreFactory.create(
 			serializer = SkillsSerializer,
@@ -107,11 +108,11 @@ val appModule = module {
 	// DataStoreRepository
 	single<DataStoreRepository> {
 		DefaultDataStoreRepository(
-			get<androidx.datastore.core.DataStore<Settings>>(),
-			get<androidx.datastore.core.DataStore<UserData>>(),
-			get<androidx.datastore.core.DataStore<CutoutCollection>>(),
-			get<androidx.datastore.core.DataStore<BenchmarkResults>>(),
-			get<androidx.datastore.core.DataStore<Skills>>(),
+			get(named("settings")),
+			get(named("userData")),
+			get(named("cutouts")),
+			get(named("benchmarkResults")),
+			get(named("skills")),
 		)
 	}
 
