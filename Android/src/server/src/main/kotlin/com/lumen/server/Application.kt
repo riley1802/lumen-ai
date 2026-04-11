@@ -2,10 +2,15 @@ package com.lumen.server
 
 import com.lumen.server.db.DatabaseFactory
 import com.lumen.server.di.serverModule
+import com.lumen.server.phonedata.PhoneMemoryEnricher
+import com.lumen.server.phonedata.phoneRoutes
 import com.lumen.server.routes.chatRoutes
 import com.lumen.server.routes.conversationRoutes
 import com.lumen.server.routes.memoryRoutes
 import com.lumen.server.routes.modelRoutes
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import org.koin.ktor.ext.get as koinGet
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
@@ -79,6 +84,11 @@ fun Application.configureServer() {
     dbFactory.init()
     logger.info("Database initialized")
 
+    val phoneToken = System.getenv("PHONE_DATA_TOKEN") ?: error("PHONE_DATA_TOKEN env var required")
+    val enricher = koinGet<PhoneMemoryEnricher>()
+    enricher.start(CoroutineScope(SupervisorJob() + kotlinx.coroutines.Dispatchers.IO))
+    logger.info("Phone memory enricher started")
+
     routing {
         get("/health") {
             call.respondText("OK", status = HttpStatusCode.OK)
@@ -87,5 +97,6 @@ fun Application.configureServer() {
         conversationRoutes()
         memoryRoutes()
         modelRoutes()
+        phoneRoutes(token = phoneToken)
     }
 }
