@@ -98,4 +98,14 @@ val ALL_TASKS = listOf(
 		category = TaskCategory.EXPERIMENTAL,
 		recommendedModels = listOf("gemma3:4b", "gemma3:12b"),
 	),
+	TaskDefinition(
+		id = "phone_explorer",
+		title = "Phone Explorer",
+		description = "Dashboard, search, and chat with your phone data",
+		iconEmoji = "\uD83D\uDCF1",
+		iconGradient = TaskIconGradient.BLUE,
+		modelCount = 1,
+		category = TaskCategory.LLM,
+		recommendedModels = listOf("gemma3:4b"),
+	),
 )

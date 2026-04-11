@@ -17,6 +17,7 @@ import com.lumen.desktop.ui.desktopactions.DesktopActionsScreen
 import com.lumen.desktop.ui.home.HomeScreen
 import com.lumen.desktop.ui.modellist.ModelListScreen
 import com.lumen.desktop.ui.modelmanager.ModelManagerScreen
+import com.lumen.desktop.ui.phoneexplorer.PhoneExplorerScreen
 import com.lumen.desktop.ui.promptlab.PromptLabScreen
 import com.lumen.desktop.ui.settings.SettingsScreen
 import com.lumen.desktop.ui.tinygarden.TinyGardenScreen
@@ -55,7 +56,13 @@ fun LumenApp() {
 		Crossfade(targetState = currentScreen) { screen ->
 			when (screen) {
 				is Screen.Home -> HomeScreen(
-					onTaskClick = { taskId -> navigateTo(Screen.ModelList(taskId)) },
+					onTaskClick = { taskId ->
+						if (taskId == "phone_explorer") {
+							navigateTo(Screen.PhoneExplorer)
+						} else {
+							navigateTo(Screen.ModelList(taskId))
+						}
+					},
 					onModelManagerClick = { navigateTo(Screen.ModelManager) },
 					onSettingsClick = { navigateTo(Screen.Settings) },
 				)
@@ -71,6 +78,7 @@ fun LumenApp() {
 				)
 				is Screen.ModelManager -> ModelManagerScreen(onBack = ::goBack)
 				is Screen.Settings -> SettingsScreen(onBack = ::goBack)
+				is Screen.PhoneExplorer -> PhoneExplorerScreen(onBack = ::goBack)
 			}
 		}
 	}
