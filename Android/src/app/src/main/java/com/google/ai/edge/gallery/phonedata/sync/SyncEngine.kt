@@ -1,9 +1,12 @@
 package com.google.ai.edge.gallery.phonedata.sync
 
+import android.util.Log
 import com.google.ai.edge.gallery.phonedata.outbox.PendingEventDao
 import com.google.ai.edge.gallery.phonedata.outbox.PendingEventEntity
 import com.google.ai.edge.gallery.phonedata.pairing.PairingState
 import kotlinx.serialization.json.Json
+
+private const val TAG = "PhoneDataSync"
 
 data class FlushResult(val acked: Int, val pending: Int, val error: Throwable?)
 
@@ -13,10 +16,16 @@ class SyncEngine(
 	private val pairingProvider: () -> PairingState,
 ) {
 	private val json = Json { ignoreUnknownKeys = true }
+	private var loggedUnpaired = false
+	private var lastLoggedErrorClass: String? = null
 
 	suspend fun flushOnce(batchSize: Int): FlushResult {
 		val pairing = pairingProvider()
 		if (!pairing.isPaired) {
+			if (!loggedUnpaired) {
+				Log.w(TAG, "flushOnce skipped: pairing not set (host=${pairing.host}, port=${pairing.port}, tokenSet=${!pairing.token.isNullOrBlank()})")
+				loggedUnpaired = true
+			}
 			return FlushResult(acked = 0, pending = dao.pendingCount(), error = null)
 		}
 		val rows = dao.peek(batchSize)
@@ -26,11 +35,19 @@ class SyncEngine(
 			events = rows.map { it.toWire() },
 		)
 		return try {
+			Log.d(TAG, "flushOnce posting ${rows.size} events to ${pairing.host}:${pairing.port}")
 			val ack = client.postBatch(pairing, batch)
+			Log.d(TAG, "flushOnce ack accepted=${ack.accepted} duplicates=${ack.duplicates}")
 			val ackedIds = rows.map { it.id }
 			dao.deleteByIds(ackedIds)
+			lastLoggedErrorClass = null
 			FlushResult(acked = ack.accepted + ack.duplicates, pending = dao.pendingCount(), error = null)
 		} catch (t: Throwable) {
+			val cls = t.javaClass.name
+			if (cls != lastLoggedErrorClass) {
+				Log.e(TAG, "flushOnce failed posting ${rows.size} events to ${pairing.host}:${pairing.port}", t)
+				lastLoggedErrorClass = cls
+			}
 			FlushResult(acked = 0, pending = dao.pendingCount(), error = t)
 		}
 	}

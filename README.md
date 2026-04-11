@@ -4,6 +4,8 @@
 
 Lumen is a cross-platform desktop application for running open-source large language models fully on-device. Private, fast, and powered by [Ollama](https://ollama.com). Built with Kotlin Multiplatform and Compose Multiplatform, Lumen shares its core business logic with the [Google AI Edge Gallery](https://github.com/google-ai-edge/gallery) Android app through a KMP shared module.
 
+Lumen also runs a **desktop companion server** (`lumen-server`) that the Android app streams phone data into — SMS, call log, contacts, calendar, notifications, clipboard, app usage, photo metadata, files, and location — over a Tailscale tailnet. The server archives everything in Postgres and embeds text-bearing sources with pgvector so chat and agents recall phone context the same way they recall chat history. See the [Phone Data Mining](#phone-data-mining-android--desktop) feature below, or jump straight to the deep-dive at [docs/phone-data-mining.md](docs/phone-data-mining.md).
+
 ---
 
 ## Architecture
@@ -112,6 +114,19 @@ Full Ollama model lifecycle management:
 - **Delete**: Remove models with confirmation dialog
 - **Benchmark**: Run inference speed tests (reports tok/s, token count, elapsed time)
 - Model cards showing name, size, and ready status
+
+### Phone Data Mining *(Android + Desktop)*
+Continuous on-device capture from ten data sources on the phone, streamed over Tailscale to the desktop `lumen-server`, archived in Postgres, and embedded with pgvector so chat and agents pull phone context through the same `memories` table they already use:
+
+- **Ten collectors**: SMS, call log, contacts, calendar, notifications, clipboard, app usage, photos (metadata/EXIF only), files, location
+- **Phone UI**: new **Phone Data** card in the Lumen drawer with per-source rows, permission grants, backfill buttons, and a live outbox timeline
+- **Network-aware sync**: 250 ms debounced foreground service on Wi-Fi, 15-minute WorkManager periodic on cellular, expedited trigger when the outbox crosses 50 events
+- **Idempotent**: everything keyed on `sha256(source|naturalId|capturedAtMs)` so re-running a backfill is free
+- **QR pairing**: desktop serves the pairing payload as an SVG QR; phone scans with Google Play Services' code scanner; token stored in `EncryptedSharedPreferences`
+- **Server enricher**: parallel `Semaphore(5)` embedding loop, drain-hot-tail scheduling, ~26 events/sec sustained with `nomic-embed-text` on a GTX 1660 Super
+- **Memory-worthy vs. archive-only**: `sms`, `notification`, `calendar`, `clipboard`, and `contacts` get embedded with natural-language prose via the existing `EmbeddingService`; `calllog`, `usagestats`, `photos`, `files`, and `location` are archived as structured JSONB for a future quantified-self dashboard
+
+Full architecture, per-collector details, permission matrix, operating numbers, troubleshooting, and a step-by-step guide for adding a new collector: **[docs/phone-data-mining.md](docs/phone-data-mining.md)**.
 
 ---
 
