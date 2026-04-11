@@ -111,7 +111,6 @@ class PhoneEventRepositoryTest {
 		id = java.util.UUID.randomUUID().toString(),
 		source = source,
 		eventHash = hash,
-		deviceId = "dev1",
 		capturedAtEpochMs = capturedAtEpochMs,
 		payload = mapOf("body" to "hello"),
 	)

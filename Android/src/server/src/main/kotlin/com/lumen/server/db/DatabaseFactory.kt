@@ -62,6 +62,10 @@ class DatabaseFactory {
 				""".trimIndent()
 			)
 
+			// Widen source_conversation_id so phone-derived memories (format
+			// "phone:<source>:<uuid>" = ~46 chars) fit. Idempotent.
+			exec("ALTER TABLE memories ALTER COLUMN source_conversation_id TYPE TEXT")
+
 			SchemaUtils.create(com.lumen.server.phonedata.PhoneEvents)
 
 			exec(

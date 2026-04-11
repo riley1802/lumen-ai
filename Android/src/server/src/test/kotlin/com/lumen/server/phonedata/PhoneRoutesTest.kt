@@ -39,8 +39,8 @@ class PhoneRoutesTest {
 
 		val batch = PhoneEventBatch(
 			events = listOf(
-				PhoneEventDto("id1", "sms", "h1", "dev1", 1_000, mapOf("body" to "hi")),
-				PhoneEventDto("id2", "sms", "h2", "dev1", 2_000, mapOf("body" to "yo")),
+				PhoneEventDto("id1", "sms", "h1", 1_000, mapOf("body" to "hi")),
+				PhoneEventDto("id2", "sms", "h2", 2_000, mapOf("body" to "yo")),
 			),
 		)
 		val resp = client.post("/api/phone/events") {

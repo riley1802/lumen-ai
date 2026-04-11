@@ -7,9 +7,10 @@ data class PhoneEventDto(
 	val id: String,
 	val source: String,
 	val eventHash: String,
-	val deviceId: String,
 	val capturedAtEpochMs: Long,
 	val payload: Map<String, String>,
+	// deviceId is NOT on the wire — it's read from the X-Lumen-Device-Id header by PhoneRoutes
+	// and passed into the repository as a separate upsertBatch() argument.
 )
 
 @Serializable
