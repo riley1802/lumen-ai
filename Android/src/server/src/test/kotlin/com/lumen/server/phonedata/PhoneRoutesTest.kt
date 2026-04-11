@@ -106,4 +106,5 @@ class FakePhoneEventRepository : PhoneEventRepository {
 	override fun markMemoryProcessed(ids: List<String>) {}
 	override fun bumpMemoryAttempts(ids: List<String>) {}
 	override fun listEvents(source: String?, beforeCapturedAtEpochMs: Long?, limit: Int): List<BrowsedPhoneEvent> = emptyList()
+	override fun aggregateDaily(source: String?, sinceEpochMs: Long, untilEpochMs: Long): List<PhoneDailyBucket> = emptyList()
 }
