@@ -407,6 +407,8 @@
 
   <string name="drawer_phonedata_label">Phone Data</string>
   <string name="drawer_phonedata_description">Stream your phone activity into Lumen</string>
+  <string name="drawer_phone_explorer_title">Phone Explorer</string>
+  <string name="drawer_phone_explorer_desc">Dashboard, search, and chat with your phone data</string>
   <string name="phonedata_title">Phone Data</string>
   <string name="phonedata_pair_button">Pair with desktop</string>
   <string name="phonedata_sync_now">Sync now</string>

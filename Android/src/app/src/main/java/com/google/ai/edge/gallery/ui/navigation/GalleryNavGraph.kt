@@ -77,6 +77,8 @@ import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.data.isLegacyTasks
 import com.google.ai.edge.gallery.firebaseAnalytics
 import com.google.ai.edge.gallery.phonedata.ui.phoneDataDestination
+import com.google.ai.edge.gallery.phonedata.ui.explorer.PHONE_EXPLORER_ROUTE
+import com.google.ai.edge.gallery.phonedata.ui.explorer.phoneExplorerDestination
 import com.google.ai.edge.gallery.ui.benchmark.BenchmarkScreen
 import com.google.ai.edge.gallery.ui.common.ErrorDialog
 import com.google.ai.edge.gallery.ui.common.ModelPageAppBar
@@ -204,6 +206,7 @@ fun GalleryNavHost(
         },
         onModelsClicked = { navController.navigate(ROUTE_MODEL_MANAGER) },
         onPhoneDataClicked = { navController.navigate(com.google.ai.edge.gallery.phonedata.ui.PHONE_DATA_ROUTE) },
+        onPhoneExplorerClicked = { navController.navigate(PHONE_EXPLORER_ROUTE) },
         gm4 = true,
         modifier = modifier,
       )
@@ -373,6 +376,9 @@ fun GalleryNavHost(
 
     // Phone data sync screen.
     phoneDataDestination(navController = navController)
+
+    // Phone explorer screen.
+    phoneExplorerDestination(navController = navController)
 
     // Benchmark creation page.
     composable(
