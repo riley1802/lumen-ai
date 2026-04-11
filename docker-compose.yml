@@ -1,12 +1,13 @@
 services:
   postgres:
     image: pgvector/pgvector:pg16
+    container_name: lumen-postgres
     environment:
       POSTGRES_DB: lumen
       POSTGRES_USER: lumen
       POSTGRES_PASSWORD: lumen
     ports:
-      - "5432:5432"
+      - "55432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 
@@ -14,8 +15,9 @@ services:
     build:
       context: ./Android/src
       dockerfile: server/Dockerfile
+    container_name: lumen-server
     ports:
-      - "8080:8080"
+      - "18080:8080"
     environment:
       OLLAMA_URL: http://host.docker.internal:11434
       DB_URL: jdbc:postgresql://postgres:5432/lumen
