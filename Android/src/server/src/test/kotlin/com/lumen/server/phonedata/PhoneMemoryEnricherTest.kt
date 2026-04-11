@@ -80,6 +80,7 @@ private class FakeEnricherPhoneEventRepository : PhoneEventRepository {
 	}
 	override fun markMemoryProcessed(ids: List<String>) { markedProcessed += ids }
 	override fun bumpMemoryAttempts(ids: List<String>) { bumpedAttempts += ids }
+	override fun listEvents(source: String?, beforeCapturedAtEpochMs: Long?, limit: Int): List<BrowsedPhoneEvent> = emptyList()
 }
 
 private class FakeMemoryRepository : MemoryRepository {

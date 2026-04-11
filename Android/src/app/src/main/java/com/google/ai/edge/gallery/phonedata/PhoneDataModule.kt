@@ -16,6 +16,7 @@ import com.google.ai.edge.gallery.phonedata.outbox.OutboxDatabase
 import com.google.ai.edge.gallery.phonedata.outbox.PendingEventDao
 import com.google.ai.edge.gallery.phonedata.pairing.PairingStore
 import com.google.ai.edge.gallery.phonedata.sync.NetworkModeController
+import com.google.ai.edge.gallery.phonedata.sync.PhoneDataController
 import com.google.ai.edge.gallery.phonedata.sync.PhoneDataSyncClient
 import com.google.ai.edge.gallery.phonedata.sync.PhoneDataSyncClientLike
 import com.google.ai.edge.gallery.phonedata.sync.SyncEngine
@@ -81,6 +82,13 @@ val phoneDataModule = module {
 
 	single { NetworkModeController(get<Context>()) }
 	single {
+		PhoneDataController(
+			context = get<Context>(),
+			networkMode = get(),
+			pairingStore = get(),
+		)
+	}
+	single {
 		TailscaleDiscovery(
 			cachedHostProvider = { get<PairingStore>().read().host },
 			cacheWriter = { /* PairingStore.save handles persistence */ },
@@ -95,6 +103,7 @@ val phoneDataModule = module {
 			collectors = get(named("phonedataCollectors")),
 			dao = get(),
 			syncEngine = get(),
+			controller = get(),
 		)
 	}
 }

@@ -51,6 +51,35 @@ fun Route.phoneRoutes(token: String) {
 			}
 			call.respond(PhoneStatusResponse(sources = repo.status()))
 		}
+
+		// Paged browse for the future quantified-self dashboard. Keyset pagination on
+		// captured_at (descending) so clients can walk back in time without suffering
+		// from offset drift as new rows arrive. Bounded `limit` to cap memory pressure.
+		//
+		// Example: GET /api/phone/events?source=sms&before=1712500000000&limit=100
+		get("/events") {
+			if (!call.authorized(token)) {
+				call.respondText("""{"error":"unauthorized"}""", ContentType.Application.Json, HttpStatusCode.Unauthorized)
+				return@get
+			}
+			val source = call.request.queryParameters["source"]?.takeIf { it.isNotBlank() }
+			val before = call.request.queryParameters["before"]?.toLongOrNull()
+			val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 100
+			val events = repo.listEvents(source, before, limit)
+			val dtos = events.map { e ->
+				BrowsedPhoneEventDto(
+					id = e.id,
+					source = e.source,
+					eventHash = e.eventHash,
+					capturedAtEpochMs = e.capturedAtEpochMs,
+					ingestedAtEpochMs = e.ingestedAtEpochMs,
+					memoryProcessed = e.memoryProcessed,
+					payload = e.payload,
+				)
+			}
+			val nextBefore = dtos.lastOrNull()?.capturedAtEpochMs
+			call.respond(PhoneEventsPageResponse(events = dtos, nextBeforeCapturedAtEpochMs = nextBefore))
+		}
 	}
 }
 

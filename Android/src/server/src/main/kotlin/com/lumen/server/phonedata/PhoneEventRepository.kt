@@ -2,6 +2,7 @@ package com.lumen.server.phonedata
 
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
+import org.jetbrains.exposed.sql.Op
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.less
@@ -22,7 +23,22 @@ interface PhoneEventRepository {
 	fun claimUnprocessedMemoryWorthy(limit: Int): List<StoredPhoneEvent>
 	fun markMemoryProcessed(ids: List<String>)
 	fun bumpMemoryAttempts(ids: List<String>)
+	fun listEvents(
+		source: String?,
+		beforeCapturedAtEpochMs: Long?,
+		limit: Int,
+	): List<BrowsedPhoneEvent>
 }
+
+data class BrowsedPhoneEvent(
+	val id: String,
+	val source: String,
+	val eventHash: String,
+	val capturedAtEpochMs: Long,
+	val ingestedAtEpochMs: Long,
+	val memoryProcessed: Boolean,
+	val payload: Map<String, String>,
+)
 
 data class StoredPhoneEvent(
 	val id: String,
@@ -100,6 +116,34 @@ class PostgresPhoneEventRepository : PhoneEventRepository {
 				it[memoryProcessed] = true
 			}
 		}
+	}
+
+	override fun listEvents(
+		source: String?,
+		beforeCapturedAtEpochMs: Long?,
+		limit: Int,
+	): List<BrowsedPhoneEvent> = transaction {
+		val boundedLimit = limit.coerceIn(1, 500)
+		val cutoff = beforeCapturedAtEpochMs?.let { Instant.fromEpochMilliseconds(it) }
+		PhoneEvents
+			.select {
+				val sourceMatches = if (source != null) PhoneEvents.eventSource eq source else Op.TRUE
+				val beforeMatches = if (cutoff != null) PhoneEvents.capturedAt less cutoff else Op.TRUE
+				sourceMatches and beforeMatches
+			}
+			.orderBy(PhoneEvents.capturedAt to SortOrder.DESC)
+			.limit(boundedLimit)
+			.map { row ->
+				BrowsedPhoneEvent(
+					id = row[PhoneEvents.id],
+					source = row[PhoneEvents.eventSource],
+					eventHash = row[PhoneEvents.eventHash],
+					capturedAtEpochMs = row[PhoneEvents.capturedAt].toEpochMilliseconds(),
+					ingestedAtEpochMs = row[PhoneEvents.ingestedAt].toEpochMilliseconds(),
+					memoryProcessed = row[PhoneEvents.memoryProcessed],
+					payload = row[PhoneEvents.payload],
+				)
+			}
 	}
 
 	override fun bumpMemoryAttempts(ids: List<String>) {

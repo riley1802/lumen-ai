@@ -105,4 +105,5 @@ class FakePhoneEventRepository : PhoneEventRepository {
 	override fun claimUnprocessedMemoryWorthy(limit: Int): List<StoredPhoneEvent> = emptyList()
 	override fun markMemoryProcessed(ids: List<String>) {}
 	override fun bumpMemoryAttempts(ids: List<String>) {}
+	override fun listEvents(source: String?, beforeCapturedAtEpochMs: Long?, limit: Int): List<BrowsedPhoneEvent> = emptyList()
 }

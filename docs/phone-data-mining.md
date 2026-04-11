@@ -1,6 +1,6 @@
 # Phone Data Mining
 
-**Status:** Phase 1 + Phase 2 complete and running in production.
+**Status:** Phase 1 + Phase 2 + Phase 3 complete and running in production. Phase 4 (quantified-self dashboard + phone-side search) is the remaining scope.
 **Last updated:** 2026-04-10
 **Owner:** The Lumen Android app on the Galaxy Z Fold 7 (phone side) + `lumen-server` on the desktop (brain).
 
@@ -186,7 +186,7 @@ Every consumer (`PhoneDataViewModel`, `PhoneDataForegroundService`, `BackfillWor
 
 ### Sync engine lifecycle
 
-Two paths, only one runs at a time, decided by `NetworkModeController`:
+Two paths, only one runs at a time, decided by [`PhoneDataController`](../Android/src/app/src/main/java/com/google/ai/edge/gallery/phonedata/sync/PhoneDataController.kt) — a process-wide singleton started from `GalleryApplication.onCreate()` that watches the `NetworkModeController.mode` StateFlow and flips the right sync path based on the current transport. It also no-ops entirely when the device is unpaired, so starting it on cold boot is always safe.
 
 **Wi-Fi path — [`PhoneDataForegroundService`](../Android/src/app/src/main/java/com/google/ai/edge/gallery/phonedata/sync/PhoneDataForegroundService.kt)**
 
@@ -197,9 +197,10 @@ Two paths, only one runs at a time, decided by `NetworkModeController`:
 
 **Cellular path — [`PhoneDataPeriodicWorker`](../Android/src/app/src/main/java/com/google/ai/edge/gallery/phonedata/sync/PhoneDataPeriodicWorker.kt)**
 
-- WorkManager, 15-minute periodic cadence.
+- WorkManager, 15-minute periodic cadence, scheduled automatically by `PhoneDataController` when the network mode transitions to `CELLULAR`.
 - Expedited job triggered when the outbox crosses 50 pending events.
 - Drains in batches of 500.
+- Cancelled automatically on `WIFI` or `OFFLINE` — the foreground service handles Wi-Fi, and there is nothing to do offline.
 
 **`SyncEngine.flushOnce`** is pure logic — no service, no worker, no coroutine scope. It takes a DAO, an HTTP client, and a pairing provider; it can be called from anywhere. Errors are returned in `FlushResult.error`, not thrown; the caller decides whether to log or retry. See [`SyncEngine.kt`](../Android/src/app/src/main/java/com/google/ai/edge/gallery/phonedata/sync/SyncEngine.kt).
 
@@ -329,7 +330,8 @@ If you extend `MEMORY_WORTHY_SOURCES`, add a matching branch to `extractText` or
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | `POST` | `/api/phone/events` | Bearer | Batch ingest. 1 MB cap. Idempotent on `event_hash`. Device ID in `X-Lumen-Device-Id`. Returns `{accepted, duplicates, rejected: []}`. |
-| `GET` | `/api/phone/status` | Bearer | Per-source counts, `last_captured_at`, `last_ingested_at`. |
+| `GET` | `/api/phone/status` | Bearer | Per-source counts, `last_captured_at`, `last_ingested_at`. Polled by the phone every 10 s to populate the "N on desktop" column. |
+| `GET` | `/api/phone/events` | Bearer | Paged browse. Query params: `source` (optional), `before` (epoch ms, optional — keyset cursor), `limit` (1–500, default 100). Returns rows sorted by `captured_at DESC` plus a `nextBeforeCapturedAtEpochMs` cursor to walk backwards in time. Backs the Phase 4 dashboard. |
 | `GET` | `/api/pair/qr` | none* | SVG QR of the pairing payload. |
 | `GET` | `/api/pair/payload` | none* | Same payload as plain JSON. Debug aid. |
 
@@ -492,7 +494,8 @@ Measured on the Galaxy Z Fold 7 ↔ a desktop with a GTX 1660 Super running Olla
 - **No SQLCipher.** The outbox is app-private but not encrypted at rest. Flag exists in the plan but intentionally off in v1. Threat model is tailnet + bearer token + app-private storage.
 - **No public-internet exposure.** Tailscale only.
 - **`PACKAGE_USAGE_STATS` and `BIND_NOTIFICATION_LISTENER_SERVICE` are not runtime permissions.** They're special settings-grants. The **Grant** button deep-links there, the user taps the toggle, and comes back. There's no way around this in AOSP.
-- **Phase 2 status UI.** The screen still shows local outbox counts and collector state per row. A full quantified-self dashboard (the third of the three goals at the top of this doc) is deferred to Phase 4 as a separate spec.
+- **Quantified-self dashboard.** The full per-source timeline / trends UI that consumes `GET /api/phone/events` is deferred to Phase 4 as a separate spec. The server-side API is in place; the desktop-side UI is not.
+- **On-phone search / chat-with-data.** Also Phase 4.
 
 ---
 
@@ -514,11 +517,22 @@ You probably added a second `single<Set<Something>> { … }` binding to a Koin m
 You named an Exposed column `val source`. `Table` extends `ColumnSet` which has its own `val source`. Use a different Kotlin property name (`val eventSource`), keep the DB column name `"source"`.
 
 **WorkManager workers succeed but nothing reaches the server.**
-The workers write to the outbox, not to the wire. The `SyncEngine` drains the outbox; it only fires from the foreground service's 250 ms loop or the periodic worker's 15 min cadence. Tap **Sync now** to force one.
+The workers write to the outbox, not to the wire. The `SyncEngine` drains the outbox; it only fires from the foreground service's 250 ms loop or the periodic worker's 15 min cadence. Tap **Sync now** to force one. On Wi-Fi `PhoneDataController` should have started the foreground service automatically — check `adb logcat | grep PhoneDataCtrl` for an `applyMode mode=WIFI` line. If you see `applyMode skipped: not paired`, the device isn't paired and the controller is correctly no-opping.
+
+**Foreground service started from background log warning on cold boot.**
+Expected. When `PhoneDataController` starts the foreground service from `GalleryApplication.onCreate()` on cold boot (before any activity is resumed), Android logs a warning and denies location/camera/microphone access to that service instance. The rest of the collectors work fine. The first time the user opens the Phone Data screen, the service is restarted with activity context and the location collector gets access.
 
 ---
 
 ## Changelog
+
+**2026-04-10 — Phase 3**
+- **Automatic network-aware switching.** Added `PhoneDataController`, a process-wide singleton started from `GalleryApplication.onCreate()`. It collects `NetworkModeController.mode` and flips the foreground service (on Wi-Fi) and `PhoneDataPeriodicWorker` (on cellular) automatically. On `OFFLINE` both are stopped. Safe to start unconditionally — no-ops when unpaired, re-kicked when pairing is saved.
+- **Cellular path actually runs.** `PhoneDataPeriodicWorker` is now scheduled/cancelled by the controller. Before Phase 3, it existed as dead code.
+- **Status polling.** `PhoneDataViewModel` polls `/api/phone/status` every 10 s via a new `SyncEngine.fetchStatus()` helper with per-exception-class dedupe logging. Source rows now show real "N on desktop" counts instead of `?`.
+- **Live backfill progress.** `BackfillWorker` emits `setProgress(enqueued=N)` every 50 rows. `PhoneDataViewModel` observes each source's unique WorkManager LiveData and surfaces running state + enqueued count per `SourceRow`. UI now shows "Backfilling… 1250 rows enqueued" while a backfill runs, then "Backfill done · 9565 rows enqueued" on completion. Backfill button is disabled while a backfill is in flight.
+- **Paged browse route.** New `GET /api/phone/events` with `source` + `before` (keyset cursor) + `limit` parameters, sorted by `captured_at DESC`. Keyset pagination avoids offset drift as new rows arrive. Backed by `PhoneEventRepository.listEvents` and exposed via `PhoneEventsPageResponse { events, nextBeforeCapturedAtEpochMs }`. Phase 4 dashboard will consume this.
+- **Pairing kicks the controller.** `PhoneDataViewModel.savePairing` now calls `controller.onPairingChanged()` so the right sync path starts immediately after pairing instead of waiting for the next network-mode tick.
 
 **2026-04-10 — Phase 2**
 - Added 9 collectors: `calllog`, `contacts`, `calendar`, `notification`, `clipboard`, `usagestats`, `photos`, `files`, `location`.

@@ -18,6 +18,29 @@ class SyncEngine(
 	private val json = Json { ignoreUnknownKeys = true }
 	private var loggedUnpaired = false
 	private var lastLoggedErrorClass: String? = null
+	private var lastLoggedStatusErrorClass: String? = null
+
+	/**
+	 * Fetches per-source counts from the server. Returns an empty map on any failure
+	 * (not paired, transport error, 5xx). Only logs the first failure of each exception
+	 * class so polling doesn't spam logcat when the desktop is briefly unreachable.
+	 */
+	suspend fun fetchStatus(): Map<String, SyncSourceStatus> {
+		val pairing = pairingProvider()
+		if (!pairing.isPaired) return emptyMap()
+		return try {
+			val resp = client.fetchStatus(pairing)
+			lastLoggedStatusErrorClass = null
+			resp.sources.associateBy { it.source }
+		} catch (t: Throwable) {
+			val cls = t.javaClass.name
+			if (cls != lastLoggedStatusErrorClass) {
+				Log.w(TAG, "fetchStatus failed: ${t.message}")
+				lastLoggedStatusErrorClass = cls
+			}
+			emptyMap()
+		}
+	}
 
 	suspend fun flushOnce(batchSize: Int): FlushResult {
 		val pairing = pairingProvider()

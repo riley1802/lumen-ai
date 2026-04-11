@@ -18,6 +18,8 @@ import org.koin.core.qualifier.named
 import java.util.UUID
 
 private const val KEY_SOURCE = "source"
+const val BACKFILL_PROGRESS_ENQUEUED = "enqueued"
+const val BACKFILL_PROGRESS_SOURCE = "source"
 
 class BackfillWorker(
 	context: Context,
@@ -47,20 +49,31 @@ class BackfillWorker(
 					)
 				)
 				enqueued++
+				// Publish progress every 50 rows so the UI can render Y / ? during backfill.
+				// We don't know the total up front (ContentResolver cursors don't pre-count cheaply),
+				// so the UI shows the running enqueued count rather than a percentage.
+				if (enqueued % 50 == 0) {
+					setProgress(workDataOf(
+						BACKFILL_PROGRESS_SOURCE to source,
+						BACKFILL_PROGRESS_ENQUEUED to enqueued,
+					))
+				}
 			}
 		} catch (t: Throwable) {
-			return Result.failure(workDataOf("error" to t.message, "enqueued" to enqueued))
+			return Result.failure(workDataOf("error" to t.message, BACKFILL_PROGRESS_ENQUEUED to enqueued))
 		}
-		return Result.success(workDataOf("enqueued" to enqueued))
+		return Result.success(workDataOf(BACKFILL_PROGRESS_ENQUEUED to enqueued))
 	}
 
 	companion object {
+		fun uniqueName(source: String) = "phonedata-backfill-$source"
+
 		fun enqueue(context: Context, source: String) {
 			val request = OneTimeWorkRequestBuilder<BackfillWorker>()
 				.setInputData(workDataOf(KEY_SOURCE to source))
 				.build()
 			WorkManager.getInstance(context)
-				.enqueueUniqueWork("phonedata-backfill-$source", androidx.work.ExistingWorkPolicy.REPLACE, request)
+				.enqueueUniqueWork(uniqueName(source), androidx.work.ExistingWorkPolicy.REPLACE, request)
 		}
 	}
 }

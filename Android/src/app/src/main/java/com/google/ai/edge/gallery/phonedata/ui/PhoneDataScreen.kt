@@ -155,9 +155,24 @@ private fun SourceCard(
 				style = MaterialTheme.typography.bodySmall,
 			)
 			Text("${row.pendingLocal} pending · ${row.totalRemote ?: "?"} on desktop")
+			if (row.backfillRunning) {
+				Text(
+					"Backfilling… ${row.backfillEnqueued} rows enqueued",
+					style = MaterialTheme.typography.bodySmall,
+					color = MaterialTheme.colorScheme.primary,
+				)
+			} else if (row.backfillEnqueued > 0) {
+				Text(
+					"Backfill done · ${row.backfillEnqueued} rows enqueued",
+					style = MaterialTheme.typography.bodySmall,
+				)
+			}
 			Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				if (!row.permissionGranted) Button(onClick = onGrant) { Text("Grant") }
-				if (row.permissionGranted) Button(onClick = onBackfill) { Text("Backfill") }
+				if (row.permissionGranted) Button(
+					onClick = onBackfill,
+					enabled = !row.backfillRunning,
+				) { Text(if (row.backfillRunning) "Backfilling…" else "Backfill") }
 			}
 		}
 	}

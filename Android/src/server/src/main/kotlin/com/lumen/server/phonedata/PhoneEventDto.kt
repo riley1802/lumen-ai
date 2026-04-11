@@ -43,3 +43,21 @@ data class PhoneSourceStatus(
 data class PhoneStatusResponse(
 	val sources: List<PhoneSourceStatus>,
 )
+
+@Serializable
+data class BrowsedPhoneEventDto(
+	val id: String,
+	val source: String,
+	val eventHash: String,
+	val capturedAtEpochMs: Long,
+	val ingestedAtEpochMs: Long,
+	val memoryProcessed: Boolean,
+	val payload: Map<String, String>,
+)
+
+@Serializable
+data class PhoneEventsPageResponse(
+	val events: List<BrowsedPhoneEventDto>,
+	/** Epoch millis of the oldest row in this page; pass as `before` to fetch the next page. */
+	val nextBeforeCapturedAtEpochMs: Long?,
+)

@@ -20,6 +20,7 @@ import android.app.Application
 import com.google.ai.edge.gallery.data.DataStoreRepository
 import com.google.ai.edge.gallery.di.appModule
 import com.google.ai.edge.gallery.phonedata.phoneDataModule
+import com.google.ai.edge.gallery.phonedata.sync.PhoneDataController
 import com.google.ai.edge.gallery.ui.theme.ThemeSettings
 import com.google.firebase.FirebaseApp
 import com.lumen.shared.di.sharedModule
@@ -30,6 +31,7 @@ import org.koin.core.context.startKoin
 class GalleryApplication : Application() {
 
   private val dataStoreRepository: DataStoreRepository by inject()
+  private val phoneDataController: PhoneDataController by inject()
 
   override fun onCreate() {
     super.onCreate()
@@ -43,5 +45,10 @@ class GalleryApplication : Application() {
     ThemeSettings.themeOverride.value = dataStoreRepository.readTheme()
 
     FirebaseApp.initializeApp(this)
+
+    // Phone data: process-wide orchestrator watches network mode and flips the
+    // foreground service (Wi-Fi) and periodic worker (cellular) automatically.
+    // Safe to call even if not paired — it no-ops until pairing is present.
+    phoneDataController.start()
   }
 }
