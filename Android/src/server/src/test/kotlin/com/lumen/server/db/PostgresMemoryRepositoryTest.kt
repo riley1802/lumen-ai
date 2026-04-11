@@ -66,4 +66,15 @@ class PostgresMemoryRepositoryTest {
 		assertEquals(1, results.size)
 		assertEquals("m1", results[0].id)
 	}
+
+	@Test
+	fun `getRelevantPhoneMemories escapes LIKE metacharacters in sourceFilter`() = runBlocking {
+		repo.store(MemoryEntry("m1", "a", "phone:sms_test:u1", Clock.System.now()), FloatArray(768) { 0.1f })
+		repo.store(MemoryEntry("m2", "b", "phone:smsXtest:u2", Clock.System.now()), FloatArray(768) { 0.1f })
+		// Without escape, "sms_test" would match both (because _ = any char).
+		// With escape, only m1 should match.
+		val results = repo.getRelevantPhoneMemories(FloatArray(768) { 0.1f }, limit = 10, sourceFilter = "sms_test")
+		assertEquals(1, results.size)
+		assertEquals("m1", results[0].id)
+	}
 }

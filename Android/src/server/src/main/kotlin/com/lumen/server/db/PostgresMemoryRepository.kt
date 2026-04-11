@@ -65,14 +65,18 @@ class PostgresMemoryRepository : MemoryRepository {
 	): List<MemoryEntry> = newSuspendedTransaction {
 		val vectorString = queryEmbedding.joinToString(",", "[", "]")
 		val results = mutableListOf<MemoryEntry>()
-		val prefix = if (sourceFilter != null) "phone:${sourceFilter.replace("'", "")}:" else "phone:"
-		val safePrefix = prefix.replace("'", "")
+		val safeFilter = sourceFilter
+			?.replace("\\", "\\\\")
+			?.replace("'", "")
+			?.replace("%", "\\%")
+			?.replace("_", "\\_")
+		val prefix = if (safeFilter != null) "phone:$safeFilter:" else "phone:"
 		exec(
 			"""
 			SELECT id, content, source_conversation_id, created_at
 			FROM memories
 			WHERE embedding IS NOT NULL
-			  AND source_conversation_id LIKE '$safePrefix%'
+			  AND source_conversation_id LIKE '$prefix%' ESCAPE '\'
 			ORDER BY embedding <=> '$vectorString'::vector
 			LIMIT ${limit.coerceIn(1, 100)}
 			""".trimIndent()
