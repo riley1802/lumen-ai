@@ -590,7 +590,7 @@ class PostgresPhoneEventRepository : PhoneEventRepository {
 		for (e in events) {
 			val inserted = PhoneEvents.insertIgnore { row ->
 				row[PhoneEvents.id] = e.id
-				row[PhoneEvents.source] = e.source
+				row[PhoneEvents.eventSource] = e.source
 				row[PhoneEvents.eventHash] = e.eventHash
 				row[PhoneEvents.deviceId] = deviceId
 				row[PhoneEvents.capturedAt] = Instant.fromEpochMilliseconds(e.capturedAtEpochMs)
@@ -612,12 +612,12 @@ class PostgresPhoneEventRepository : PhoneEventRepository {
 		val maxCaptured = PhoneEvents.capturedAt.max()
 		val maxIngested = PhoneEvents.ingestedAt.max()
 		PhoneEvents
-			.slice(PhoneEvents.source, countCol, maxCaptured, maxIngested)
+			.slice(PhoneEvents.eventSource, countCol, maxCaptured, maxIngested)
 			.selectAll()
-			.groupBy(PhoneEvents.source)
+			.groupBy(PhoneEvents.eventSource)
 			.map { row ->
 				PhoneSourceStatus(
-					source = row[PhoneEvents.source],
+					source = row[PhoneEvents.eventSource],
 					count = row[countCol],
 					lastCapturedAtEpochMs = row[maxCaptured]?.toEpochMilliseconds(),
 					lastIngestedAtEpochMs = row[maxIngested]?.toEpochMilliseconds(),
@@ -629,7 +629,7 @@ class PostgresPhoneEventRepository : PhoneEventRepository {
 		PhoneEvents
 			.select {
 				(PhoneEvents.memoryProcessed eq false) and
-					(PhoneEvents.source inList MEMORY_WORTHY_SOURCES.toList()) and
+					(PhoneEvents.eventSource inList MEMORY_WORTHY_SOURCES.toList()) and
 					(PhoneEvents.memoryAttempts less 3)
 			}
 			.orderBy(PhoneEvents.ingestedAt to SortOrder.ASC)
@@ -637,7 +637,7 @@ class PostgresPhoneEventRepository : PhoneEventRepository {
 			.map { row ->
 				StoredPhoneEvent(
 					id = row[PhoneEvents.id],
-					source = row[PhoneEvents.source],
+					source = row[PhoneEvents.eventSource],
 					eventHash = row[PhoneEvents.eventHash],
 					payload = row[PhoneEvents.payload],
 				)
@@ -1530,11 +1530,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowContentResolver
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
+@Config(application = android.app.Application::class)  // bypass GalleryApplication.startKoin() in tests
 class SmsCollectorTest {
 
 	private lateinit var resolver: ContentResolver
