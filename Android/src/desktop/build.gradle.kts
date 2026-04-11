@@ -2,6 +2,7 @@ plugins {
 	alias(libs.plugins.kotlin.multiplatform)
 	alias(libs.plugins.compose.multiplatform)
 	alias(libs.plugins.kotlin.compose)
+	alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -16,6 +17,11 @@ kotlin {
 				implementation(libs.koin.core)
 				implementation(libs.koin.compose)
 				implementation(libs.kotlinx.coroutines.swing)
+				implementation(libs.kotlinx.serialization.json)
+				implementation(libs.ktor.client.core)
+				implementation(libs.ktor.client.cio)
+				implementation(libs.ktor.client.content.negotiation)
+				implementation(libs.ktor.serialization.kotlinx.json)
 			}
 		}
 	}
