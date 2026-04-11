@@ -61,6 +61,23 @@ class DatabaseFactory {
 				WITH (lists = 100)
 				""".trimIndent()
 			)
+
+			SchemaUtils.create(com.lumen.server.phonedata.PhoneEvents)
+
+			exec(
+				"""
+				CREATE INDEX IF NOT EXISTS phone_events_source_captured_idx
+				ON phone_events (source, captured_at DESC)
+				""".trimIndent()
+			)
+
+			exec(
+				"""
+				CREATE INDEX IF NOT EXISTS phone_events_memory_unprocessed_idx
+				ON phone_events (memory_processed, source)
+				WHERE memory_processed = false
+				""".trimIndent()
+			)
 		}
 
 		logger.info("Database initialized successfully")
