@@ -40,6 +40,9 @@ open class PhoneAskService(
 		val stream: Boolean = true,
 	)
 
+	@Serializable
+	private data class ErrorLine(val error: String)
+
 	open fun streamAnswer(
 		model: String,
 		systemPrompt: String,
@@ -65,8 +68,8 @@ open class PhoneAskService(
 			}
 		} catch (e: Exception) {
 			logger.warn("phone ask stream failed", e)
-			val escaped = (e.message ?: "unknown").replace("\"", "\\\"")
-			emit("""{"error":"ollama unreachable: $escaped"}""")
+			val payload = ErrorLine(error = "ollama unreachable: ${e.message ?: "unknown"}")
+			emit(json.encodeToString(ErrorLine.serializer(), payload))
 		}
 	}
 }

@@ -181,16 +181,19 @@ fun Route.phoneRoutes(token: String) {
 				call.respondText("""{"error":"question required"}""", ContentType.Application.Json, HttpStatusCode.BadRequest)
 				return@post
 			}
+			if (req.source != null && req.source !in ALLOWED_PHONE_SOURCES) {
+				call.respondText("""{"error":"unknown source"}""", ContentType.Application.Json, HttpStatusCode.BadRequest)
+				return@post
+			}
 			val embedding = embeddingService.embed(req.question)
 			if (embedding == null) {
 				call.respondText("""{"error":"embedding failed"}""", ContentType.Application.Json, HttpStatusCode.ServiceUnavailable)
 				return@post
 			}
-			val sourceFilter = req.source?.takeIf { it in ALLOWED_PHONE_SOURCES }
 			val memories = memoryRepository.getRelevantPhoneMemories(
 				queryEmbedding = embedding,
 				limit = req.memoryLimit.coerceIn(1, 30),
-				sourceFilter = sourceFilter,
+				sourceFilter = req.source,
 			)
 			val prompt = buildPhoneAskSystemPrompt(memories)
 			call.respondTextWriter(contentType = ContentType.Application.Json, status = HttpStatusCode.OK) {

@@ -143,6 +143,35 @@ class PhoneAskRoutesTest {
 	}
 
 	@Test
+	fun `ask rejects unknown source`() = testApplication {
+		val memoryRepo = FakeAskMemoryRepository()
+		val fakeEmbeddingService = fakeEmbeddingService(FloatArray(768) { 0.1f })
+		val fakeAskService = FakeAskService(canned = emptyList())
+		application {
+			install(Koin) {
+				modules(
+					module {
+						single<PhoneEventRepository> { NoopAskPhoneEventRepository() }
+						single<MemoryRepository> { memoryRepo }
+						single { fakeEmbeddingService }
+						single<PhoneAskService> { fakeAskService }
+					},
+				)
+			}
+			install(ContentNegotiation) { json() }
+			routing { phoneRoutes(token = TEST_TOKEN) }
+		}
+		val client = createClient { install(ClientContentNegotiation) { json() } }
+
+		val resp = client.post("/api/phone/ask") {
+			headers { append(HttpHeaders.Authorization, "Bearer $TEST_TOKEN") }
+			contentType(ContentType.Application.Json)
+			setBody(PhoneAskRequest(question = "x", source = "invalid"))
+		}
+		assertEquals(HttpStatusCode.BadRequest, resp.status)
+	}
+
+	@Test
 	fun `ask returns 503 when embedding fails`() = testApplication {
 		val memoryRepo = ThrowingAskMemoryRepository()
 		val fakeEmbeddingService = fakeFailingEmbeddingService()
