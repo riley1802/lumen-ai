@@ -52,6 +52,24 @@ android {
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfig = signingConfigs.getByName("debug")
     }
+    // Variant used purely for producing the Garden Lab distributable APK.
+    // Enables R8 (so the ~90 MB debug dex shrinks) and an arm64-v8a ABI
+    // filter so the final APK is under GitHub's 100 MB per-file limit.
+    create("releaseCompact") {
+      initWith(getByName("release"))
+      isMinifyEnabled = true
+      isShrinkResources = true
+      matchingFallbacks += listOf("release")
+      signingConfig = signingConfigs.getByName("debug")
+    }
+  }
+  splits {
+    abi {
+      isEnable = gradle.startParameter.taskNames.any { it.contains("ReleaseCompact") }
+      reset()
+      include("arm64-v8a")
+      isUniversalApk = false
+    }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
