@@ -28,9 +28,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.R
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -136,12 +142,56 @@ private fun SourceCard(
 
 @Composable
 private fun PairingCard(onPair: (host: String, port: Int, token: String, deviceId: String) -> Unit) {
+	val context = LocalContext.current
 	var host by remember { mutableStateOf("") }
 	var token by remember { mutableStateOf("") }
 	var deviceId by remember { mutableStateOf("fold7") }
+	var scanError by remember { mutableStateOf<String?>(null) }
+
 	Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
 		Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 			Text("Pair with desktop", style = MaterialTheme.typography.titleSmall)
+			Text(
+				"Tap Scan QR and point at your desktop's browser showing http://<tailnet>:8080/api/pair/qr",
+				style = MaterialTheme.typography.bodySmall,
+			)
+			Button(
+				onClick = {
+					val scanner = GmsBarcodeScanning.getClient(
+						context,
+						GmsBarcodeScannerOptions.Builder()
+							.setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+							.build(),
+					)
+					scanner.startScan()
+						.addOnSuccessListener { barcode ->
+							val raw = barcode.rawValue
+							if (raw.isNullOrBlank()) {
+								scanError = "QR code was empty"
+								return@addOnSuccessListener
+							}
+							runCatching {
+								val parsed = Json { ignoreUnknownKeys = true }
+									.decodeFromString(ScannedPairPayload.serializer(), raw)
+								host = parsed.host
+								token = parsed.token
+								onPair(parsed.host.trim(), parsed.port, parsed.token.trim(), deviceId.trim())
+								scanError = null
+							}.onFailure {
+								scanError = "QR payload not recognized: ${it.message}"
+							}
+						}
+						.addOnFailureListener { e -> scanError = "Scan failed: ${e.message}" }
+						.addOnCanceledListener { /* user cancelled — no-op */ }
+				},
+				modifier = Modifier.fillMaxWidth(),
+			) {
+				Text("Scan QR")
+			}
+			scanError?.let {
+				Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+			}
+			Text("— or enter manually —", style = MaterialTheme.typography.bodySmall)
 			OutlinedTextField(value = host, onValueChange = { host = it }, label = { Text("Host (MagicDNS)") }, modifier = Modifier.fillMaxWidth())
 			OutlinedTextField(value = token, onValueChange = { token = it }, label = { Text("Bearer token") }, modifier = Modifier.fillMaxWidth())
 			OutlinedTextField(value = deviceId, onValueChange = { deviceId = it }, label = { Text("Device ID") }, modifier = Modifier.fillMaxWidth())
@@ -149,3 +199,10 @@ private fun PairingCard(onPair: (host: String, port: Int, token: String, deviceI
 		}
 	}
 }
+
+@Serializable
+private data class ScannedPairPayload(
+	val host: String,
+	val port: Int,
+	val token: String,
+)

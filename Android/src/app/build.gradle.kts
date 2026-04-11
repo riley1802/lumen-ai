@@ -141,6 +141,7 @@ dependencies {
   // moshi-kotlin-codegen removed: incompatible with KSP2 AA mode (Moshi 1.15.2 issue).
   // moshi-kotlin reflection adapter already present and handles all @JsonClass usages.
   implementation(libs.mlkit.genai.prompt)
+  implementation(libs.play.services.code.scanner)
 }
 
 protobuf {

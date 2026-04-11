@@ -53,6 +53,7 @@ robolectric = "4.14.1"
 testcontainers = "1.20.4"
 kotlinTest = "2.2.0"
 exposedJson = "0.44.1"
+playServicesCodeScanner = "16.1.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -130,6 +131,7 @@ testcontainers-junit = { group = "org.testcontainers", name = "junit-jupiter", v
 kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlinTest" }
 ktor-server-test-host = { group = "io.ktor", name = "ktor-server-test-host", version.ref = "ktor" }
 exposed-json = { group = "org.jetbrains.exposed", name = "exposed-json", version.ref = "exposedJson" }
+play-services-code-scanner = { group = "com.google.android.gms", name = "play-services-code-scanner", version.ref = "playServicesCodeScanner" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
