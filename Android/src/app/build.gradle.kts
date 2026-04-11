@@ -53,19 +53,24 @@ android {
       signingConfig = signingConfigs.getByName("debug")
     }
     // Variant used purely for producing the Garden Lab distributable APK.
-    // Enables R8 (so the ~90 MB debug dex shrinks) and an arm64-v8a ABI
-    // filter so the final APK is under GitHub's 100 MB per-file limit.
-    create("releaseCompact") {
+    // Non-debuggable release-style build (so the dex is free of debug line
+    // info and is meaningfully smaller than assembleDebug) but with R8
+    // disabled — shrinking is too risky for an experimental ML-heavy app
+    // with reflection-based DI. The arm64-v8a ABI filter below knocks out
+    // the ~26 MB of native libs for ABIs the target phone doesn't use,
+    // bringing the APK under GitHub's 100 MB per-file limit while keeping
+    // all application code intact.
+    create("releaseFat") {
       initWith(getByName("release"))
-      isMinifyEnabled = true
-      isShrinkResources = true
+      isMinifyEnabled = false
+      isShrinkResources = false
       matchingFallbacks += listOf("release")
       signingConfig = signingConfigs.getByName("debug")
     }
   }
   splits {
     abi {
-      isEnable = gradle.startParameter.taskNames.any { it.contains("ReleaseCompact") }
+      isEnable = gradle.startParameter.taskNames.any { it.contains("ReleaseFat") }
       reset()
       include("arm64-v8a")
       isUniversalApk = false
