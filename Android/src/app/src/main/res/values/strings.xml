@@ -405,4 +405,14 @@
   <!-- Content description spoken when the "menu" icon is focused. [CHAR_LIMIT=NONE] -->
   <string name="cd_menu">Menu</string>
 
+  <string name="drawer_phonedata_label">Phone Data</string>
+  <string name="drawer_phonedata_description">Stream your phone activity into Lumen</string>
+  <string name="phonedata_title">Phone Data</string>
+  <string name="phonedata_pair_button">Pair with desktop</string>
+  <string name="phonedata_sync_now">Sync now</string>
+  <string name="phonedata_grant_permissions">Grant permissions</string>
+  <string name="phonedata_backfill_history">Backfill history</string>
+  <string name="phonedata_offline">Offline — desktop unreachable</string>
+  <string name="phonedata_pending_format">%1$d pending</string>
+
 </resources>
