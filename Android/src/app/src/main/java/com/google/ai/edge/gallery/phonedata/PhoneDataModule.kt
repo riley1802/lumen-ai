@@ -17,6 +17,7 @@ import com.google.ai.edge.gallery.phonedata.outbox.PendingEventDao
 import com.google.ai.edge.gallery.phonedata.pairing.PairingStore
 import com.google.ai.edge.gallery.phonedata.sync.NetworkModeController
 import com.google.ai.edge.gallery.phonedata.sync.PhoneDataController
+import com.google.ai.edge.gallery.phonedata.sync.PhoneDataExplorerClient
 import com.google.ai.edge.gallery.phonedata.sync.PhoneDataSyncClient
 import com.google.ai.edge.gallery.phonedata.sync.PhoneDataSyncClientLike
 import com.google.ai.edge.gallery.phonedata.sync.SyncEngine
@@ -43,6 +44,7 @@ val phoneDataModule = module {
 		}
 	}
 	single<PhoneDataSyncClientLike> { PhoneDataSyncClient(get(named("phonedataKtor"))) }
+	single { PhoneDataExplorerClient(http = get(named("phonedataKtor"))) }
 
 	single { SmsCollector(get<Context>()) }
 	single { CallLogCollector(get<Context>()) }
