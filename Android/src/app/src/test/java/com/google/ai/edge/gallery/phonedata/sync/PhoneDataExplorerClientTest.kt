@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class PhoneDataExplorerClientTest {
@@ -69,6 +70,25 @@ class PhoneDataExplorerClientTest {
 		assertTrue(lines[0].contains("\"hi\""))
 	}
 
+	@Test
+	fun `listEvents throws SyncException on 401`() = runTest {
+		val http = httpWithStatus("""{"error":"unauthorized"}""", HttpStatusCode.Unauthorized)
+		val client = PhoneDataExplorerClient(http)
+		val ex = assertFailsWith<SyncException> {
+			client.listEvents(pairing, source = null, before = null, limit = 50)
+		}
+		assertEquals(HttpStatusCode.Unauthorized, ex.status)
+	}
+
+	@Test
+	fun `search throws SyncException on 500`() = runTest {
+		val http = httpWithStatus("""{"error":"boom"}""", HttpStatusCode.InternalServerError)
+		val client = PhoneDataExplorerClient(http)
+		assertFailsWith<SyncException> {
+			client.search(pairing, query = "x", source = null, limit = 10)
+		}
+	}
+
 	private fun httpWith(
 		body: String,
 		capture: (io.ktor.client.request.HttpRequestData) -> Unit = {},
@@ -84,5 +104,16 @@ class PhoneDataExplorerClientTest {
 		return HttpClient(engine) {
 			install(ContentNegotiation) { json() }
 		}
+	}
+
+	private fun httpWithStatus(body: String, status: HttpStatusCode): HttpClient {
+		val engine = MockEngine { _ ->
+			respond(
+				content = ByteReadChannel(body),
+				status = status,
+				headers = headersOf("Content-Type", "application/json"),
+			)
+		}
+		return HttpClient(engine) { install(ContentNegotiation) { json() } }
 	}
 }

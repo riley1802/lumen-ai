@@ -12,6 +12,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.utils.io.readUTF8Line
 import kotlinx.coroutines.flow.Flow
@@ -80,6 +81,7 @@ class PhoneDataExplorerClient(private val http: HttpClient) {
 		if (source != null) sb.append("&source=$source")
 		if (before != null) sb.append("&before=$before")
 		val resp: HttpResponse = http.get(sb.toString()) { authed(pairing) }
+		if (!resp.status.isSuccess()) throw SyncException("listEvents failed: ${resp.status}", resp.status)
 		return resp.body()
 	}
 
@@ -88,6 +90,7 @@ class PhoneDataExplorerClient(private val http: HttpClient) {
 		val sb = StringBuilder("http://${pairing.host}:${pairing.port}/api/phone/aggregate?days=$days")
 		if (source != null) sb.append("&source=$source")
 		val resp: HttpResponse = http.get(sb.toString()) { authed(pairing) }
+		if (!resp.status.isSuccess()) throw SyncException("aggregate failed: ${resp.status}", resp.status)
 		return resp.body()
 	}
 
@@ -98,6 +101,7 @@ class PhoneDataExplorerClient(private val http: HttpClient) {
 			contentType(ContentType.Application.Json)
 			setBody(ExplorerSearchRequest(query, source, limit))
 		}
+		if (!resp.status.isSuccess()) throw SyncException("search failed: ${resp.status}", resp.status)
 		return resp.body()
 	}
 
@@ -108,6 +112,7 @@ class PhoneDataExplorerClient(private val http: HttpClient) {
 			contentType(ContentType.Application.Json)
 			setBody(ExplorerAskRequest(question = question, model = model, source = source))
 		}
+		if (!resp.status.isSuccess()) throw SyncException("ask failed: ${resp.status}", resp.status)
 		val channel = resp.bodyAsChannel()
 		while (!channel.isClosedForRead) {
 			val line = channel.readUTF8Line() ?: break
@@ -122,3 +127,5 @@ class PhoneDataExplorerClient(private val http: HttpClient) {
 		}
 	}
 }
+
+private fun HttpStatusCode.isSuccess(): Boolean = value in 200..299
