@@ -9,6 +9,7 @@ import io.ktor.server.application.call
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
+import io.ktor.server.response.respondTextWriter
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
@@ -22,6 +23,7 @@ fun Route.phoneRoutes(token: String) {
 	val repo by inject<PhoneEventRepository>()
 	val embeddingService by inject<EmbeddingService>()
 	val memoryRepository by inject<MemoryRepository>()
+	val phoneAskService by inject<PhoneAskService>()
 
 	route("/api/phone") {
 
@@ -159,7 +161,67 @@ fun Route.phoneRoutes(token: String) {
 			}
 			call.respond(PhoneSearchResponse(hits = mappedHits, query = req.query))
 		}
+
+		// Chat-with-your-phone-data. Stateless RAG over the phone-memory slice:
+		// embed the question, pull top-K relevant phone memories, build a
+		// system prompt from them, then stream raw Ollama JSON chunks back to
+		// the caller as newline-delimited JSON. No conversation persistence.
+		post("/ask") {
+			if (!call.authorized(token)) {
+				call.respondText("""{"error":"unauthorized"}""", ContentType.Application.Json, HttpStatusCode.Unauthorized)
+				return@post
+			}
+			val req = try {
+				call.receive<PhoneAskRequest>()
+			} catch (t: Throwable) {
+				call.respondText("""{"error":"malformed request"}""", ContentType.Application.Json, HttpStatusCode.BadRequest)
+				return@post
+			}
+			if (req.question.isBlank()) {
+				call.respondText("""{"error":"question required"}""", ContentType.Application.Json, HttpStatusCode.BadRequest)
+				return@post
+			}
+			val embedding = embeddingService.embed(req.question)
+			if (embedding == null) {
+				call.respondText("""{"error":"embedding failed"}""", ContentType.Application.Json, HttpStatusCode.ServiceUnavailable)
+				return@post
+			}
+			val sourceFilter = req.source?.takeIf { it in ALLOWED_PHONE_SOURCES }
+			val memories = memoryRepository.getRelevantPhoneMemories(
+				queryEmbedding = embedding,
+				limit = req.memoryLimit.coerceIn(1, 30),
+				sourceFilter = sourceFilter,
+			)
+			val prompt = buildPhoneAskSystemPrompt(memories)
+			call.respondTextWriter(contentType = ContentType.Application.Json, status = HttpStatusCode.OK) {
+				phoneAskService.streamAnswer(
+					model = req.model,
+					systemPrompt = prompt,
+					userQuestion = req.question,
+				).collect { line ->
+					write(line)
+					write("\n")
+					flush()
+				}
+			}
+		}
 	}
+}
+
+private fun buildPhoneAskSystemPrompt(memories: List<com.lumen.shared.data.MemoryEntry>): String {
+	if (memories.isEmpty()) {
+		return "You are Lumen's personal assistant answering questions about the user's phone data. " +
+			"You have NO memories for this question — say so plainly if the question relies on remembered facts."
+	}
+	val section = memories.joinToString("\n") { m ->
+		val convoId = m.sourceConversationId ?: "unknown"
+		"- ${m.content}  (from $convoId)"
+	}
+	return """You are Lumen's personal assistant. The user is asking about their own phone data.
+Answer from the memories below only. If the memories don't contain the answer, say so.
+
+## Memories
+$section"""
 }
 
 private fun io.ktor.server.application.ApplicationCall.authorized(expected: String): Boolean {

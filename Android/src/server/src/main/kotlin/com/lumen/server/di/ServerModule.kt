@@ -43,6 +43,8 @@ val serverModule = module {
 
 	single { ChatService(get(), ollamaUrl, get(), get(), get()) }
 
+	single { com.lumen.server.phonedata.PhoneAskService(get(), ollamaUrl) }
+
 	single<com.lumen.server.phonedata.PhoneEventRepository> { com.lumen.server.phonedata.PostgresPhoneEventRepository() }
 	single { com.lumen.server.phonedata.EmbeddingServiceAdapter(get()) }
 	single { com.lumen.server.phonedata.PhoneMemoryEnricher(get(), get(), get<com.lumen.server.phonedata.EmbeddingServiceAdapter>()) }
