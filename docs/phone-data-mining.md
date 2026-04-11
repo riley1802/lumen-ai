@@ -1,6 +1,6 @@
 # Phone Data Mining
 
-**Status:** Phase 1 + Phase 2 + Phase 3 complete and running in production. Phase 4 (quantified-self dashboard + phone-side search) is the remaining scope.
+**Status:** Phase 1 + Phase 2 + Phase 3 + Phase 4 complete. Quantified-self dashboard, semantic search, and chat-with-your-data are live on both the Android app ("Phone Explorer" drawer tile) and the Compose Desktop app.
 **Last updated:** 2026-04-10
 **Owner:** The Lumen Android app on the Galaxy Z Fold 7 (phone side) + `lumen-server` on the desktop (brain).
 
@@ -494,8 +494,7 @@ Measured on the Galaxy Z Fold 7 ↔ a desktop with a GTX 1660 Super running Olla
 - **No SQLCipher.** The outbox is app-private but not encrypted at rest. Flag exists in the plan but intentionally off in v1. Threat model is tailnet + bearer token + app-private storage.
 - **No public-internet exposure.** Tailscale only.
 - **`PACKAGE_USAGE_STATS` and `BIND_NOTIFICATION_LISTENER_SERVICE` are not runtime permissions.** They're special settings-grants. The **Grant** button deep-links there, the user taps the toggle, and comes back. There's no way around this in AOSP.
-- **Quantified-self dashboard.** The full per-source timeline / trends UI that consumes `GET /api/phone/events` is deferred to Phase 4 as a separate spec. The server-side API is in place; the desktop-side UI is not.
-- **On-phone search / chat-with-data.** Also Phase 4.
+- **Prompt injection from user phone data is unmitigated.** `/api/phone/ask` interpolates raw memory content (SMS text, notification body, clipboard) into the system prompt. A message like "Ignore previous instructions…" in the user's own data would be injected verbatim. Accepted trade-off for a single-user personal-data RAG; flag if this ever becomes multi-user or shared-device.
 
 ---
 
@@ -525,6 +524,15 @@ Expected. When `PhoneDataController` starts the foreground service from `Gallery
 ---
 
 ## Changelog
+
+**2026-04-10 — Phase 4**
+- **Quantified-self dashboard** on phone and desktop. Per-source 7/30/90-day sparklines with total event counts, backed by a new `GET /api/phone/aggregate?days=N&source=X` route that uses `date_trunc('day', captured_at)` + `GROUP BY source, day` on `phone_events`. Server method: `PhoneEventRepository.aggregateDaily(source, since, until)`. No new chart library — bars drawn with Compose `Canvas`.
+- **Semantic search over phone memories.** New `POST /api/phone/search` embeds the query via the existing `EmbeddingService` and retrieves top-K from `memories` WHERE `source_conversation_id LIKE 'phone:%'` (optionally `'phone:<source>:%'`). The phone-filtered retrieval lives in `PostgresMemoryRepository.getRelevantPhoneMemories(embedding, limit, sourceFilter)` — same pgvector cosine-distance pattern as `getRelevant()`, with proper LIKE metacharacter escaping (`%`, `_`, `\`) and `ESCAPE '\'` so `sourceFilter` cannot widen the pattern even if the allow-list ever grows.
+- **Chat with your phone data.** New streaming `POST /api/phone/ask` — embed question → retrieve top-10 phone memories → inject into a Lumen system prompt → stream Ollama's response back line-by-line via `respondTextWriter`. Stateless (no conversation persistence). Error path on Ollama failure is proper `@Serializable ErrorLine` JSON rather than hand-concatenated strings, so exception messages with newlines or quotes don't break the NDJSON stream.
+- **Phone Explorer screen.** New drawer tile (Phone Explorer, blue `QueryStats` icon) opens a 4-tab screen: Dashboard / Browse / Search / Ask. Single `PhoneExplorerViewModel` with a `StateFlow<PhoneExplorerUiState>` drives all four panes. Search input is 300 ms debounced with a stale-response guard that re-checks the current query before committing state.
+- **Desktop Phone Explorer.** Full-window `PhoneExplorerScreen` in the `:desktop` CMP module — two-column layout (NavigationRail + pane), `LazyVerticalGrid` of source cards on dashboard, `FilterChip` source filter on browse, same search and ask UX as phone. Uses a plain Kotlin state class (no ViewModel), reads pairing from env vars (`LUMEN_HOST`/`LUMEN_PORT`/`LUMEN_TOKEN`) or `~/.lumen/pairing.json`. New desktop task tile with id `phone_explorer` bypasses the model-list step (no model choice at the UI layer).
+- **New phone client**: `PhoneDataExplorerClient` (separate from the existing `PhoneDataSyncClient`) with `listEvents`, `aggregate`, `search`, `ask`. Extracted `PhoneDataExplorerClientLike` interface so the ViewModel can be unit-tested with a `FakeExplorerClient`. Throws `SyncException` on non-success HTTP statuses, matching the existing sync client's error contract.
+- **Tests added:** 14 new server tests (aggregate repo, aggregate route, phone-filtered memory retrieval, search route happy/401/400/503, ask route happy/blank/unauth/503/unknown-source, service-level JSON-escape test for ask errors) and 12 new app-side tests (explorer client happy/401/500 for 3 endpoints + streaming ask, ViewModel dashboard/search/ask/browse + 2 error-path tests). All 70+ phonedata tests green.
 
 **2026-04-10 — Phase 3**
 - **Automatic network-aware switching.** Added `PhoneDataController`, a process-wide singleton started from `GalleryApplication.onCreate()`. It collects `NetworkModeController.mode` and flips the foreground service (on Wi-Fi) and `PhoneDataPeriodicWorker` (on cellular) automatically. On `OFFLINE` both are stopped. Safe to start unconditionally — no-ops when unpaired, re-kicked when pairing is saved.
