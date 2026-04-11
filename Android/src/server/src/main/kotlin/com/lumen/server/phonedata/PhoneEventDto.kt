@@ -1,0 +1,44 @@
+package com.lumen.server.phonedata
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class PhoneEventDto(
+	val id: String,
+	val source: String,
+	val eventHash: String,
+	val deviceId: String,
+	val capturedAtEpochMs: Long,
+	val payload: Map<String, String>,
+)
+
+@Serializable
+data class PhoneEventBatch(
+	val events: List<PhoneEventDto>,
+)
+
+@Serializable
+data class PhoneEventBatchAck(
+	val accepted: Int,
+	val duplicates: Int,
+	val rejected: List<PhoneEventRejection> = emptyList(),
+)
+
+@Serializable
+data class PhoneEventRejection(
+	val eventHash: String,
+	val reason: String,
+)
+
+@Serializable
+data class PhoneSourceStatus(
+	val source: String,
+	val count: Long,
+	val lastCapturedAtEpochMs: Long?,
+	val lastIngestedAtEpochMs: Long?,
+)
+
+@Serializable
+data class PhoneStatusResponse(
+	val sources: List<PhoneSourceStatus>,
+)
