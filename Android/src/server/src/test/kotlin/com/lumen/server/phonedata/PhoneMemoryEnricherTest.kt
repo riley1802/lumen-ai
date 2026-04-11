@@ -91,6 +91,11 @@ private class FakeMemoryRepository : MemoryRepository {
 	}
 	override suspend fun getRelevant(queryEmbedding: FloatArray, limit: Int): List<MemoryEntry> =
 		stored.map { it.first }
+	override suspend fun getRelevantPhoneMemories(
+		queryEmbedding: FloatArray,
+		limit: Int,
+		sourceFilter: String?,
+	): List<MemoryEntry> = emptyList()
 	override suspend fun listAll(): List<MemoryEntry> = stored.map { it.first }
 	override suspend fun delete(id: String) { stored.removeAll { it.first.id == id } }
 	override suspend fun deleteByConversation(conversationId: String) {}

@@ -58,6 +58,40 @@ class PostgresMemoryRepository : MemoryRepository {
 			results
 		}
 
+	override suspend fun getRelevantPhoneMemories(
+		queryEmbedding: FloatArray,
+		limit: Int,
+		sourceFilter: String?,
+	): List<MemoryEntry> = newSuspendedTransaction {
+		val vectorString = queryEmbedding.joinToString(",", "[", "]")
+		val results = mutableListOf<MemoryEntry>()
+		val prefix = if (sourceFilter != null) "phone:${sourceFilter.replace("'", "")}:" else "phone:"
+		val safePrefix = prefix.replace("'", "")
+		exec(
+			"""
+			SELECT id, content, source_conversation_id, created_at
+			FROM memories
+			WHERE embedding IS NOT NULL
+			  AND source_conversation_id LIKE '$safePrefix%'
+			ORDER BY embedding <=> '$vectorString'::vector
+			LIMIT ${limit.coerceIn(1, 100)}
+			""".trimIndent()
+		) { rs ->
+			while (rs.next()) {
+				val timestamp = rs.getTimestamp("created_at")
+				results.add(
+					MemoryEntry(
+						id = rs.getString("id"),
+						content = rs.getString("content"),
+						sourceConversationId = rs.getString("source_conversation_id"),
+						createdAt = Instant.fromEpochMilliseconds(timestamp.time),
+					)
+				)
+			}
+		}
+		results
+	}
+
 	override suspend fun listAll(): List<MemoryEntry> =
 		newSuspendedTransaction {
 			Memories
