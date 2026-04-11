@@ -54,6 +54,7 @@ dependencies {
     // Tests
     testImplementation(libs.kotlin.test)
     testImplementation(libs.ktor.server.test.host)
+    testImplementation("io.ktor:ktor-client-mock:2.3.12")
     testImplementation(libs.testcontainers.postgres)
     testImplementation(libs.testcontainers.junit)
     testImplementation(libs.kotlinx.coroutines.test)

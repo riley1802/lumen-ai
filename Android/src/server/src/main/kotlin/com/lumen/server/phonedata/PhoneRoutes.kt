@@ -1,5 +1,7 @@
 package com.lumen.server.phonedata
 
+import com.lumen.server.service.EmbeddingService
+import com.lumen.shared.repository.MemoryRepository
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -15,6 +17,8 @@ import org.koin.ktor.ext.inject
 
 fun Route.phoneRoutes(token: String) {
 	val repo by inject<PhoneEventRepository>()
+	val embeddingService by inject<EmbeddingService>()
+	val memoryRepository by inject<MemoryRepository>()
 
 	route("/api/phone") {
 
@@ -99,6 +103,54 @@ fun Route.phoneRoutes(token: String) {
 				),
 			)
 		}
+
+		// Phone-filtered RAG search. Embeds the query via the same Ollama pipeline
+		// used by the enricher and runs a cosine-similarity lookup against the
+		// phone-memory slice (sourceConversationId LIKE 'phone:%'). An optional
+		// source filter narrows the search to a single capture surface.
+		post("/search") {
+			if (!call.authorized(token)) {
+				call.respondText("""{"error":"unauthorized"}""", ContentType.Application.Json, HttpStatusCode.Unauthorized)
+				return@post
+			}
+			val req = try {
+				call.receive<PhoneSearchRequest>()
+			} catch (t: Throwable) {
+				call.respondText("""{"error":"malformed request"}""", ContentType.Application.Json, HttpStatusCode.BadRequest)
+				return@post
+			}
+			if (req.query.isBlank()) {
+				call.respondText("""{"error":"query required"}""", ContentType.Application.Json, HttpStatusCode.BadRequest)
+				return@post
+			}
+			if (req.source != null && req.source !in ALLOWED_PHONE_SOURCES) {
+				call.respondText("""{"error":"unknown source"}""", ContentType.Application.Json, HttpStatusCode.BadRequest)
+				return@post
+			}
+			val embedding = embeddingService.embed(req.query)
+			if (embedding == null) {
+				call.respondText("""{"error":"embedding failed"}""", ContentType.Application.Json, HttpStatusCode.ServiceUnavailable)
+				return@post
+			}
+			val hits = memoryRepository.getRelevantPhoneMemories(
+				queryEmbedding = embedding,
+				limit = req.limit.coerceIn(1, 100),
+				sourceFilter = req.source,
+			)
+			call.respond(
+				PhoneSearchResponse(
+					hits = hits.map {
+						PhoneSearchHitDto(
+							memoryId = it.id,
+							content = it.content,
+							sourceConversationId = it.sourceConversationId ?: "",
+							createdAtEpochMs = it.createdAt.toEpochMilliseconds(),
+						)
+					},
+					query = req.query,
+				),
+			)
+		}
 	}
 }
 
@@ -107,3 +159,11 @@ private fun io.ktor.server.application.ApplicationCall.authorized(expected: Stri
 	val provided = header.removePrefix("Bearer ").trim()
 	return provided == expected
 }
+
+// Keep this aligned with the collector sources the Android client ships. An
+// allow-list (rather than free text) prevents accidental SQL-in-like exposure
+// of new or deprecated source tags to unauthenticated search callers.
+private val ALLOWED_PHONE_SOURCES = setOf(
+	"sms", "calllog", "contacts", "calendar", "notification",
+	"clipboard", "usagestats", "photos", "files", "location",
+)
